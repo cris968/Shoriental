@@ -1,0 +1,1748 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shoriental — Simulador Tático &amp; Balanceamento v3.0 (Offline)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=JetBrains+Mono:wght@500;700&family=Noto+Serif+JP:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    :root {
+      --bg: #070709;
+      --s1: #111115;
+      --s2: #0c0c10;
+      --border: rgba(212,175,55,0.24);
+      --crimson: #991b1b;
+      --crimson-bright: #b91c1c;
+      --gold: #d4af37;
+      --text: #f3efe6;
+      --muted: #a19d94;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(circle at 50% 0%, rgba(153, 27, 27, 0.11), transparent 55%),
+        radial-gradient(circle at 90% 90%, rgba(212, 175, 55, 0.05), transparent 45%),
+        repeating-radial-gradient(circle at 0 0, transparent 0, rgba(212, 175, 55, 0.015) 14px, transparent 28px);
+      color: var(--text);
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      line-height: 1.5;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    #atmosphere-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .font-display { font-family: 'Cinzel Decorative', 'Noto Serif JP', Georgia, serif; }
+    .mono { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace; font-variant-numeric: tabular-nums; }
+    header {
+      border-bottom: 1px solid rgba(212,175,55,0.22);
+      background: rgba(11,11,15,0.95);
+      backdrop-filter: blur(10px);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+    .topbar {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-family: 'Cinzel Decorative', 'Noto Serif JP', Georgia, serif;
+      font-weight: 700;
+      font-size: 1.15rem;
+      letter-spacing: 0.12em;
+      color: var(--gold);
+      white-space: nowrap;
+    }
+    nav { display: flex; gap: 18px; align-items: center; overflow-x: auto; }
+    .nav-btn {
+      background: none;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--muted);
+      font-size: 0.86rem;
+      font-weight: 600;
+      padding: 6px 2px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color 0.15s, border-color 0.15s;
+    }
+    .nav-btn:hover { color: var(--text); }
+    .nav-btn.active { color: var(--text); border-bottom-color: var(--crimson-bright); }
+    .audio-bar {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--s1);
+      border: 1px solid rgba(212,175,55,0.28);
+      border-radius: 8px;
+      padding: 5px 10px;
+    }
+    .audio-toggle {
+      background: none;
+      border: none;
+      color: var(--text);
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+    .audio-toggle:hover { color: var(--gold); }
+    .audio-slider { width: 64px; accent-color: var(--gold); cursor: pointer; }
+    main { position: relative; z-index: 10; max-width: 1280px; margin: 0 auto; padding: 26px 20px 64px; }
+    .panel, .kpi {
+      position: relative;
+      background: linear-gradient(180deg, rgba(20, 20, 26, 0.96) 0%, rgba(13, 13, 17, 0.98) 100%);
+      border: 1px solid var(--border);
+      box-shadow: inset 0 0 0 1px rgba(153, 27, 27, 0.22), 0 12px 32px rgba(0, 0, 0, 0.55);
+      border-radius: 12px;
+    }
+    .panel { padding: 20px; margin-bottom: 20px; }
+    .kpi { padding: 16px; }
+    .panel::before, .panel::after, .kpi::before, .kpi::after {
+      content: '';
+      position: absolute;
+      width: 12px;
+      height: 12px;
+      pointer-events: none;
+      z-index: 2;
+    }
+    .panel::before, .kpi::before { top: -1px; left: -1px; border-top: 2px solid var(--gold); border-left: 2px solid var(--gold); }
+    .panel::after, .kpi::after { bottom: -1px; right: -1px; border-bottom: 2px solid var(--crimson); border-right: 2px solid var(--crimson); }
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding-bottom: 12px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid rgba(255,255,255,0.07);
+      flex-wrap: wrap;
+    }
+    h1 { font-family: 'Cinzel Decorative', 'Noto Serif JP', Georgia, serif; font-size: 1.25rem; font-weight: 700; }
+    h2 { font-family: 'Cinzel Decorative', 'Noto Serif JP', Georgia, serif; font-size: 1rem; font-weight: 700; }
+    .muted { color: var(--muted); font-size: 0.8rem; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .btn {
+      background: var(--s2);
+      border: 1px solid rgba(255,255,255,0.12);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .btn:hover:not(:disabled) { border-color: rgba(212,175,55,0.55); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn.primary { background: var(--crimson); border-color: rgba(212,175,55,0.35); color: #fff; }
+    .btn.primary:hover:not(:disabled) { background: var(--crimson-bright); }
+    .btn.gold { background: rgba(212,175,55,0.14); border-color: rgba(212,175,55,0.6); color: var(--text); }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
+    .kpi-val { font-size: 1.75rem; font-weight: 700; color: var(--gold); margin-top: 4px; }
+    .progress-wrap { background: var(--s2); border: 1px solid rgba(212,175,55,0.4); border-radius: 10px; padding: 14px; margin-top: 14px; }
+    .progress-track { width: 100%; height: 10px; border-radius: 999px; background: rgba(255,255,255,0.08); overflow: hidden; margin-top: 8px; }
+    .progress-fill { height: 100%; background: linear-gradient(90deg, var(--crimson), var(--gold)); width: 0%; transition: width 0.12s; }
+    .bar-row { margin-bottom: 10px; font-size: 0.78rem; }
+    .bar-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; }
+    .bar-track { height: 6px; border-radius: 999px; background: rgba(255,255,255,0.06); overflow: hidden; }
+    .bar-fill { height: 100%; background: linear-gradient(90deg, #991b1b, #d4af37); }
+    .alert-card { border-radius: 8px; padding: 10px 12px; font-size: 0.78rem; border: 1px solid rgba(239,68,68,0.35); background: rgba(127,29,29,0.2); }
+    .alert-card.over { border-color: rgba(245,158,11,0.35); background: rgba(120,53,15,0.2); }
+    input[type="text"], input[type="number"], select {
+      width: 100%;
+      background: var(--s2);
+      border: 1px solid rgba(212,175,55,0.22);
+      color: var(--text);
+      padding: 7px 10px;
+      border-radius: 8px;
+      font-size: 0.8rem;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.76rem; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid rgba(255,255,255,0.06); }
+    th { background: var(--s2); color: var(--muted); cursor: pointer; white-space: nowrap; }
+    .log-box { max-height: 440px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+    .log-entry { background: var(--s2); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 9px 12px; font-size: 0.78rem; }
+    .hidden { display: none !important; }
+    .checkbox-card {
+      width: 100%; text-align: left; display: flex; gap: 10px; align-items: flex-start;
+      padding: 12px 14px; border-radius: 8px; background: var(--s2); border: 1px solid rgba(212,175,55,0.22);
+      color: var(--text); cursor: pointer; font-size: 0.82rem; margin: 12px 0;
+    }
+    .checkbox-card.checked { border-color: rgba(212,175,55,0.6); background: rgba(212,175,55,0.09); }
+    .kamon-inline { display: inline-flex; align-items: center; gap: 6px; vertical-align: middle; }
+    @keyframes shoriental-shake {
+      0%, 100% { transform: translate3d(0,0,0); }
+      15% { transform: translate3d(-6px,3px,0) rotate(-0.4deg); }
+      30% { transform: translate3d(6px,-4px,0) rotate(0.4deg); }
+      45% { transform: translate3d(-5px,-2px,0); }
+      60% { transform: translate3d(5px,3px,0); }
+      75% { transform: translate3d(-3px,1px,0); }
+    }
+    @keyframes blood-slash-flash {
+      0% { opacity: 0; transform: scaleX(0.2) rotate(-14deg); }
+      25% { opacity: 0.92; transform: scaleX(1.05) rotate(-14deg); }
+      100% { opacity: 0; transform: scaleX(1.25) rotate(-14deg); }
+    }
+    @keyframes spirit-gold-glow {
+      0% { box-shadow: inset 0 0 0 1px rgba(153,27,27,0.22), 0 0 0 rgba(212,175,55,0); }
+      30% { box-shadow: inset 0 0 28px rgba(212,175,55,0.28), 0 0 36px rgba(212,175,55,0.42); }
+      100% { box-shadow: inset 0 0 0 1px rgba(153,27,27,0.22), 0 0 0 rgba(212,175,55,0); }
+    }
+    .arena-shake { animation: shoriental-shake 0.48s cubic-bezier(0.36, 0.07, 0.19, 0.97) both; }
+    .arena-spirit-glow { animation: spirit-gold-glow 0.9s ease-out both; }
+    .blood-slash-overlay {
+      position: fixed; inset: 0; pointer-events: none; z-index: 60;
+      display: flex; align-items: center; justify-content: center;
+      background: radial-gradient(circle, rgba(153,27,27,0.24) 0%, transparent 70%);
+    }
+    .blood-slash-line {
+      width: 110vw; height: 6px;
+      background: linear-gradient(90deg, transparent, #ef4444 35%, #fef2f2 50%, #991b1b 65%, transparent);
+      box-shadow: 0 0 28px #ef4444;
+      animation: blood-slash-flash 0.55s ease-out forwards;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .arena-shake, .arena-spirit-glow, .blood-slash-line { animation: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="atmosphere-canvas" aria-hidden="true"></canvas>
+  <div id="blood-slash-overlay" class="blood-slash-overlay hidden" aria-hidden="true">
+    <div class="blood-slash-line"></div>
+  </div>
+
+  <header>
+    <div class="topbar">
+      <div class="brand">
+        <span id="brand-kamon"></span>
+        <span>SHORIENTAL <span class="muted" style="font-family:sans-serif;letter-spacing:0;">v3.0 Offline</span></span>
+      </div>
+      <nav>
+        <button class="nav-btn active" data-tab="chaos">Modo Caos (Massa)</button>
+        <button class="nav-btn" data-tab="arena">Mega Arena (IA Tática)</button>
+        <button class="nav-btn" data-tab="blindwar">Guerra às Cegas</button>
+        <button class="nav-btn" data-tab="encyclopedia">Enciclopédia v3.0</button>
+      </nav>
+      <div class="audio-bar">
+        <button id="btn-audio-toggle" class="audio-toggle" type="button">Som: Ligado</button>
+        <input id="sfx-volume" class="audio-slider" type="range" min="0" max="100" value="45" aria-label="Volume dos efeitos sonoros" />
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section id="tab-chaos">
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h1>Simulação Aleatória em Massa (Modo Caos)</h1>
+            <p class="muted">Motor assíncrono em lotes para até 1.000.000 de lutas sem congelar o navegador.</p>
+          </div>
+          <span id="chaos-last-sample" class="mono muted"></span>
+        </div>
+
+        <div class="grid-3">
+          <div>
+            <div class="muted" style="margin-bottom:6px;font-weight:700;">MODO DE EQUIPE</div>
+            <div class="btn-row" id="cfg-team-mode">
+              <button class="btn primary" data-val="duelo_1v1">Duelo 1v1</button>
+              <button class="btn" data-val="grupo_vs_chefe">Grupo vs Chefe</button>
+              <button class="btn" data-val="jogador_vs_horda">Caçador vs Horda</button>
+              <button class="btn" data-val="equipes_grupo_vs_grupo">Grupo vs Grupo</button>
+            </div>
+          </div>
+          <div>
+            <div class="muted" style="margin-bottom:6px;font-weight:700;">MILESTONE</div>
+            <div class="btn-row" id="cfg-milestone">
+              <button class="btn" data-val="0">Iniciante (0)</button>
+              <button class="btn gold" data-val="1">Veterano (1)</button>
+              <button class="btn" data-val="2">Mestre (2)</button>
+            </div>
+          </div>
+          <div>
+            <div class="muted" style="margin-bottom:6px;font-weight:700;">FILTRO DE AMEAÇA</div>
+            <div class="btn-row" id="cfg-tier">
+              <button class="btn primary" data-val="Todos">Todos</button>
+              <button class="btn" data-val="Comum">Comuns</button>
+              <button class="btn" data-val="Perigoso">Perigosos</button>
+              <button class="btn" data-val="Calamidade">Calamidades</button>
+            </div>
+          </div>
+        </div>
+
+        <button id="btn-full-report" class="checkbox-card" type="button">
+          <input type="checkbox" id="chk-full-report" style="width:auto;margin-top:3px;" />
+          <span><strong>Gerar Relatório Completo de Desempenho de ABSOLUTAMENTE TUDO</strong> (4 Classes, 8 Subclasses, 29 Armas, 21 Armaduras, 21 Consumíveis, 24 Ritualísticos, 36 Magias e 32 Monstros)</span>
+        </button>
+
+        <div class="btn-row" id="scale-buttons">
+          <button class="btn" data-scale="500">500 Lutas</button>
+          <button class="btn primary" data-scale="5000">5.000 Lutas</button>
+          <button class="btn" data-scale="10000">10.000 Lutas</button>
+          <button class="btn" data-scale="25000">25.000 Lutas</button>
+          <button class="btn" data-scale="50000">50.000 Lutas</button>
+          <button class="btn" data-scale="100000">100.000 Lutas</button>
+          <button class="btn" data-scale="500000">500.000 Lutas</button>
+          <button class="btn" data-scale="1000000">1.000.000 Lutas</button>
+        </div>
+
+        <div id="chaos-progress" class="progress-wrap hidden">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:0.8rem;">
+            <span id="chaos-progress-label" class="mono">Simulando...</span>
+            <button id="btn-cancel-sim" class="btn" type="button">Cancelar</button>
+          </div>
+          <div class="progress-track"><div id="chaos-progress-bar" class="progress-fill"></div></div>
+        </div>
+      </div>
+
+      <div class="grid-4" style="margin-bottom:20px;">
+        <div class="kpi"><div class="muted">Taxa de Vitória Geral</div><div id="kpi-win" class="kpi-val mono">0%</div></div>
+        <div class="kpi"><div class="muted">Média de Turnos / Luta</div><div id="kpi-turns" class="kpi-val mono" style="color:var(--text);">0</div></div>
+        <div class="kpi"><div class="muted">Taxa de TPK</div><div id="kpi-tpk" class="kpi-val mono" style="color:var(--danger);">0%</div></div>
+        <div class="kpi"><div class="muted">Tempo de Execução</div><div id="kpi-time" class="kpi-val mono" style="color:var(--text);">0s</div></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header"><h2>Alertas Automáticos de Balanceamento (&gt;85% ou &lt;20%)</h2></div>
+        <div id="chaos-alerts" class="grid-2"></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="panel"><div class="panel-header"><h2>Classes &amp; Subclasses</h2></div><div id="chaos-classes"></div></div>
+        <div class="panel"><div class="panel-header"><h2>Criaturas Mais Letais</h2></div><div id="chaos-monsters"></div></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>Relatório Enciclopédico de Desempenho</h2>
+            <p class="muted" id="report-count-lbl"></p>
+          </div>
+          <div class="btn-row">
+            <button id="btn-export-csv" class="btn" type="button">Exportar .CSV</button>
+            <button id="btn-export-txt" class="btn" type="button">Exportar .TXT</button>
+          </div>
+        </div>
+        <div class="grid-2" style="margin-bottom:12px;">
+          <input type="text" id="report-search" placeholder="Filtrar por nome..." />
+          <select id="report-cat">
+            <option value="Todas">Todas as Categorias</option>
+            <option value="Classe">Classe</option>
+            <option value="Subclasse">Subclasse</option>
+            <option value="Arma">Arma</option>
+            <option value="Armadura">Armadura</option>
+            <option value="Consumível">Consumível</option>
+            <option value="Ritualístico">Ritualístico</option>
+            <option value="Magia">Magia</option>
+            <option value="Monstro">Monstro</option>
+          </select>
+        </div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th data-sort="category">Categoria</th>
+                <th data-sort="name">Criação</th>
+                <th data-sort="fights">Lutas</th>
+                <th data-sort="wins">Vitórias</th>
+                <th data-sort="winRate">% Vitória</th>
+                <th data-sort="avgDamage">Dano Médio</th>
+                <th data-sort="usageCount">Usos</th>
+              </tr>
+            </thead>
+            <tbody id="report-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-arena" class="hidden">
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h1>Mega Arena Customizável (Simulação Única Detalhada)</h1>
+            <p class="muted">Configure Time A (1 a 5 Caçadores) contra Time B (1 a 6 Monstros) e rode a IA Tática.</p>
+          </div>
+          <div class="btn-row">
+            <button id="btn-preset-chimeras" class="btn" type="button">Preset: 3 Caçadores vs. 4 Quimeras</button>
+            <button id="btn-preset-fragment" class="btn" type="button">Preset: 4 Caçadores vs. Fragmento de Euro</button>
+            <button id="btn-run-arena" class="btn primary" type="button">Simular Batalha Única com IA Tática</button>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div>
+            <div class="panel-header">
+              <h2>Time A — Caçadores (<span id="arena-p-count">1</span>/5)</h2>
+              <button id="btn-add-player" class="btn" type="button">+ Adicionar Jogador</button>
+            </div>
+            <div id="arena-players-list" style="display:flex;flex-direction:column;gap:10px;"></div>
+          </div>
+          <div>
+            <div class="panel-header">
+              <h2>Time B — Bestiário (<span id="arena-m-count">1</span>/6)</h2>
+              <button id="btn-add-monster" class="btn" type="button">+ Adicionar Criatura</button>
+            </div>
+            <div id="arena-monsters-list" style="display:flex;flex-direction:column;gap:10px;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div id="arena-mvp-panel" class="panel">
+          <div class="panel-header">
+            <h2>Resultado &amp; MVP</h2>
+            <span id="arena-winner-lbl" class="mono"></span>
+          </div>
+          <div id="arena-mvp-box" style="display:flex;flex-direction:column;gap:8px;"></div>
+        </div>
+        <div id="arena-log-panel" class="panel">
+          <div class="panel-header"><h2>Crônica Tática Turno a Turno</h2></div>
+          <div id="arena-log-box" class="log-box"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-blindwar" class="hidden">
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h1>Guerra às Cegas (Draft PvP — Local &amp; Online)</h1>
+            <p class="muted">Orçamentos secretos (2d6 vs 1d100), compra por pontos em sigilo e revelação dramática na arena.</p>
+          </div>
+          <div class="btn-row">
+            <button id="bw-mode-local" class="btn primary" type="button">Modo Local (Mesmo PC / Passar a Vez)</button>
+            <button id="bw-mode-online" class="btn" type="button">Modo Online (Sala P2P via Código)</button>
+            <button id="bw-reset-btn" class="btn" type="button">Novo Draft</button>
+          </div>
+        </div>
+
+        <div id="bw-online-box" class="hidden" style="margin-top:12px;">
+          <div class="grid-2" style="margin-bottom:12px;">
+            <div class="log-entry">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+                <div>
+                  <strong style="color:var(--gold);">Anfitrião · Lado A (Caçadores)</strong>
+                  <div class="muted">Cria sala P2P com código curto SHO-XXX.</div>
+                </div>
+                <button id="bw-create-room" class="btn primary" type="button">Criar Sala Online</button>
+              </div>
+              <div id="bw-room-display" class="hidden" style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border:1px solid rgba(212,175,55,0.45);border-radius:8px;background:var(--s1);">
+                <div>
+                  <div class="muted">Código da Sala</div>
+                  <div id="bw-room-code" class="mono" style="font-size:1.2rem;font-weight:700;color:var(--gold);"></div>
+                </div>
+                <button id="bw-copy-code" class="btn" type="button">Copiar Código</button>
+              </div>
+            </div>
+            <div class="log-entry">
+              <strong style="color:#fca5a5;">Convidado · Lado B (Mestre dos Monstros)</strong>
+              <div class="muted" style="margin-bottom:8px;">Digite o código recebido para entrar na sala P2P.</div>
+              <div style="display:flex;gap:8px;">
+                <input type="text" id="bw-join-code" placeholder="Ex: SHO-492" />
+                <button id="bw-join-room" class="btn primary" type="button">Entrar na Sala</button>
+              </div>
+            </div>
+          </div>
+          <div class="log-entry" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <span id="bw-p2p-status">Selecione Criar Sala Online ou Entrar em uma Sala.</span>
+            <span id="bw-p2p-ready-badges" class="mono muted"></span>
+          </div>
+          <div id="bw-p2p-fallback" class="alert-card over hidden" style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+            <span id="bw-p2p-fallback-msg">Servidor P2P/PeerJS inacessível neste momento.</span>
+            <button id="bw-switch-local-fallback" class="btn gold" type="button">Alternar para Modo Local (Mesmo PC)</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="bw-curtain-box" class="panel hidden" style="text-align:center;padding:40px 24px;">
+        <h2 style="font-size:1.35rem;color:var(--gold);margin-bottom:10px;">Time A Ocultado com Segurança</h2>
+        <p id="bw-curtain-desc" class="muted" style="max-width:540px;margin:0 auto 20px;"></p>
+        <button id="bw-reveal-b-btn" class="btn primary" type="button" style="padding:12px 22px;font-size:0.9rem;">Revelar Painel do Lado B (Mestre dos Monstros)</button>
+      </div>
+
+      <div id="bw-side-a-panel" class="panel hidden">
+        <div class="panel-header">
+          <div>
+            <h2 style="color:var(--gold);">Lado A — Caçadores (Orçamento Secreto 2d6)</h2>
+            <p class="muted">Herói Base: 100 (arma Comum e armadura leve Comum inclusas) | +1 Atributo: 40 | +1 Fidelidade/CP: 40 | M1: 80 | M2: 120 | Itens/Magias: 20 / 40 / 80 / 150</p>
+          </div>
+          <div class="btn-row">
+            <button id="bw-roll-2d6" class="btn primary" type="button">Rolar Orçamento Secreto (2d6)</button>
+            <span id="bw-budget-a-lbl" class="mono" style="color:var(--gold);font-weight:700;"></span>
+          </div>
+        </div>
+        <div id="bw-side-a-body" class="hidden">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+            <div id="bw-heroes-tabs" class="btn-row"></div>
+            <button id="bw-add-hero" class="btn gold" type="button">+ Recrutar Herói Base (100 pts)</button>
+          </div>
+          <div id="bw-hero-editor" class="log-entry" style="margin-bottom:14px;"></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+            <span id="bw-lock-a-hint" class="muted"></span>
+            <button id="bw-lock-a-btn" class="btn primary" type="button">Ocultar Time &amp; Passar para o Oponente</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="bw-side-b-panel" class="panel hidden">
+        <div class="panel-header">
+          <div>
+            <h2 style="color:#fca5a5;">Lado B — Mestre dos Monstros (Ameaça Secreta 1d100)</h2>
+            <p class="muted">Esqueleto/Zumbi/Rastejante: 3 pts · Jiangshi/Ecos/Animais: 5 pts · Chefes/Assombrações: 12 pts · Elementais: 15 pts · Quimeras: 22 pts · Coletor/Emaranhado: 35 pts · Fragmentos: 45 pts</p>
+          </div>
+          <div class="btn-row">
+            <button id="bw-roll-1d100" class="btn primary" type="button">Rolar Orçamento Secreto (1d100)</button>
+            <span id="bw-budget-b-lbl" class="mono" style="color:#fca5a5;font-weight:700;"></span>
+          </div>
+        </div>
+        <div id="bw-side-b-body" class="hidden">
+          <div id="bw-b-critical-note" class="alert-card hidden" style="margin-bottom:12px;"></div>
+          <div class="log-entry" style="margin-bottom:12px;">
+            <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+              <strong>Horda Selecionada (<span id="bw-horde-count">0</span>/6)</strong>
+              <span id="bw-horde-cost" class="mono"></span>
+            </div>
+            <div id="bw-horde-list" class="btn-row"></div>
+          </div>
+          <div class="btn-row" id="bw-m-filters" style="margin-bottom:10px;">
+            <button class="btn primary" data-mt="Todos" type="button">Todos (32)</button>
+            <button class="btn" data-mt="Comum" type="button">Comuns &amp; Ecos (3–5)</button>
+            <button class="btn" data-mt="Perigoso" type="button">Perigosos &amp; Elementais (12–15)</button>
+            <button class="btn" data-mt="Calamidade" type="button">Quimeras &amp; Calamidades (22–45)</button>
+          </div>
+          <div id="bw-monsters-catalog" class="grid-3" style="max-height:340px;overflow-y:auto;margin-bottom:14px;"></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+            <span id="bw-lock-b-hint" class="muted"></span>
+            <button id="bw-lock-b-btn" class="btn primary" type="button">Travar Time &amp; Revelar Arena</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="bw-revealed-box" class="hidden">
+        <div class="panel" style="text-align:center;">
+          <h2 id="bw-winner-title" style="font-size:1.5rem;color:var(--gold);margin-bottom:6px;"></h2>
+          <p id="bw-reveal-summary" class="mono muted" style="margin-bottom:14px;"></p>
+          <div class="btn-row" style="justify-content:center;">
+            <button id="bw-rematch-btn" class="btn primary" type="button">Revanche (Mesmos Times)</button>
+            <button id="bw-newdraft-btn" class="btn gold" type="button">Novo Draft às Cegas</button>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="panel"><div class="panel-header"><h2>Exércitos Revelados</h2></div><div id="bw-reveal-rosters" style="display:flex;flex-direction:column;gap:8px;"></div></div>
+          <div class="panel"><div class="panel-header"><h2>Crônica Turno a Turno</h2></div><div id="bw-reveal-logs" class="log-box"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-encyclopedia" class="hidden">
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h1>Enciclopédia Rápida (Consulta v3.0)</h1>
+            <p class="muted">4 Classes · 8 Subclasses · 29 Armas · 21 Armaduras · 21 Consumíveis · 24 Ritualísticos · 36 Magias · 32 Monstros</p>
+          </div>
+          <input type="text" id="enc-search" placeholder="Buscar no catálogo..." style="max-width:280px;" />
+        </div>
+        <div class="btn-row" id="enc-tabs" style="margin-bottom:14px;">
+          <button class="btn primary" data-enc="WEAPONS">Armas (29)</button>
+          <button class="btn" data-enc="ARMORS">Armaduras (21)</button>
+          <button class="btn" data-enc="CONSUMABLES">Consumíveis (21)</button>
+          <button class="btn" data-enc="RITUALS">Ritualísticos (24)</button>
+          <button class="btn" data-enc="SPELLS">Grimório (36)</button>
+          <button class="btn" data-enc="MONSTERS">Bestiário (32)</button>
+          <button class="btn" data-enc="CLASSES">Classes &amp; Guardiões</button>
+        </div>
+        <div id="enc-grid" class="grid-3"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const DB = {"CLASSES":[{"id":"samurai","name":"Samurai","baseHp":3,"hpFormula":"3 + Físico","baseAbilityName":"Golpe Decisivo","baseAbilityDesc":"Após aparar, contra-ataque imediato de estocada com dobro de dano.","profile":"Duelista técnico de linha de frente; especialista em aparadas, contra-ataques e armaduras médias/pesadas."},{"id":"ronin","name":"Ronin","baseHp":5,"hpFormula":"5 + Físico","baseAbilityName":"Imprevisibilidade","baseAbilityDesc":"1x/turno, tirar 5 ou 6 no ataque dá 1 ação extra.","profile":"Guerreiro errante resistente; maior reserva de vitalidade natural e adaptação agressiva em combate."},{"id":"ceifeiro","name":"Ceifeiro","baseHp":3,"hpFormula":"3 + Físico","baseAbilityName":"Visão de Outro Mundo","baseAbilityDesc":"Com 2+ CP, vê seres/Ecos invisíveis.","profile":"Caçador espiritual versátil; enxerga entidades ocultas e manipula Conduítes e magias proibidas."},{"id":"shinobi","name":"Shinobi","baseHp":2,"hpFormula":"2 + Físico","baseAbilityName":"Sagaz","baseAbilityDesc":"Em furtividade, ataca por instinto quem o perceber com -1 dado de Reação no alvo.","profile":"Infiltrador ágil e letal; depende de furtividade, venenos, bombas e alta Velocidade de Reação."}],"SUBCLASSES":[{"id":"shogun","classId":"samurai","name":"Shogun","mainPower":"Aparadas Mortais (1x/turno apara golpe físico sofrendo apenas 1 de dano).","masteryName":"Medo do Comandante","masteryDesc":"Abaixo de 20% HP, todos testam Autoconfiança e Temperamento."},{"id":"disciplinado","classId":"samurai","name":"Disciplinado","mainPower":"Salvaguarda (-1 nos dados de ataques surpresa contra você).","masteryName":"Reflexo Inabalável","masteryDesc":"Devolve ataque surpresa errado e empurra o alvo."},{"id":"trapaceiro","classId":"ronin","name":"Trapaceiro","mainPower":"Olho Oportunista (percebe utensílios improvisados).","masteryName":"Jogo Sujo","masteryDesc":"+1 dado de vantagem e desvantagem na Reação do alvo ao jogar sujo."},{"id":"sobrevivente","classId":"ronin","name":"Sobrevivente","mainPower":"Pele Curtida (metade do dano de eventos naturais).","masteryName":"Leitura da Natureza","masteryDesc":"Indícios práticos constantes do ambiente."},{"id":"devoto","classId":"ceifeiro","name":"Devoto","mainPower":"Olhar Espiritual (vê o CP exato dos seres vivos).","masteryName":"Colheita Sagrada","masteryDesc":"+0,25 CP máximo por ser Não Filiado abatido (até +6)."},{"id":"independente","classId":"ceifeiro","name":"Independente","mainPower":"Forja de Conduítes (transforma espíritos em Conduítes com foices).","masteryName":"Detonação Espiritual","masteryDesc":"Arremessa espírito-conduíte explodindo pelo HP dele (dobrado se Perigoso)."},{"id":"inseto","classId":"shinobi","name":"Inseto","mainPower":"Tolerância Tóxica (venenos têm 50% menos eficácia).","masteryName":"Alquimia Peçonhenta","masteryDesc":"Imunidade total a venenos e fusão de venenos diferentes."},{"id":"terrorista","classId":"shinobi","name":"Terrorista","mainPower":"Mapeamento do Caos (lê pontos estratégicos e rotas de explosão).","masteryName":"Arquiteto da Destruição","masteryDesc":"Lê esconderijos e bloqueios contra suas bombas."}],"GUARDIANS":[{"id":"auro","name":"Auro","element":"Fogo","linkedAttr":"fisico","opposite":"Iuro (Água)","philosophy":"Combustão, fúria corporal, velocidade explosiva e sacrifício físico.","colorHex":"#ef4444"},{"id":"ouro","name":"Ouro","element":"Ar","linkedAttr":"temperamento","opposite":"Euro (Terra)","philosophy":"Vento, deslocamento instantâneo, clarividência e fluxo do destino.","colorHex":"#38bdf8"},{"id":"euro","name":"Euro","element":"Terra","linkedAttr":"mente","opposite":"Ouro (Ar)","philosophy":"Rocha, defesa absoluta, memória do solo, necromancia e restos mortais.","colorHex":"#d97706"},{"id":"iuro","name":"Iuro","element":"Água","linkedAttr":"autoconfianca","opposite":"Auro (Fogo)","philosophy":"Marés, purificação, cura vital, fluidez e controle emocional.","colorHex":"#2563eb"},{"id":"uuro","name":"Uuro","element":"Vontade","linkedAttr":"vontade","opposite":"Nenhum (Supremo)","philosophy":"Alma, imposição mental, liderança, profecia e domínio sobre outros seres.","colorHex":"#a855f7"},{"id":"nao_filiado","name":"Não Filiado","element":"Independente","linkedAttr":null,"opposite":"Rejeita os Guardiões","philosophy":"Não possui Fidelidade nem CP natural; usa Conduítes ou sacrifício de HP.","colorHex":"#94a3b8"}],"WEAPONS":[{"id":"faca_cozinha","name":"Faca de Cozinha","category":"Curto Alcance","rarity":"Comum","goldCost":50,"damage":1,"durability":20,"isCutting":true,"isLightCutting":true,"specialText":"Arma improvisada e discreta, fácil de ocultar em revistas ou roupas comuns."},{"id":"katana_basica","name":"Katana Básica","category":"Curto Alcance","rarity":"Comum","goldCost":50,"damage":2,"durability":15,"isCutting":true,"isSwordOrKatana":true,"parryCounterAttack":"fisico","specialText":"Aparadas bem-sucedidas permitem rolar um contra-ataque imediato usando Físico."},{"id":"jitte","name":"Jitte","category":"Curto Alcance","rarity":"Comum","goldCost":50,"damage":1.5,"durability":250,"parryBonusDice":1,"specialText":"Bastão metálico com gancho lateral; +1 dado em Velocidade de Reação ao aparar espadas e katanas."},{"id":"sai","name":"Sai","category":"Curto Alcance","rarity":"Incomum","goldCost":150,"damage":2,"durability":78,"parryBonusDice":1,"specialText":"Adaga de três pontas; +1 dado em Velocidade de Reação ao reagir a estocadas ou prender/desarmar lâminas."},{"id":"katar","name":"Katar","category":"Curto Alcance","rarity":"Incomum","goldCost":150,"damage":2,"durability":20,"isCutting":true,"isLightCutting":true,"specialText":"Adaga de punho acoplada à mão; acrescenta +0,25 de dano extra aos ataques desarmados/socos."},{"id":"karambit","name":"Karambit","category":"Curto Alcance","rarity":"Raro","goldCost":500,"damage":1,"durability":30,"isCutting":true,"isLightCutting":true,"bleedOnHit":true,"specialText":"Impossível de desarmar. Aplica Sangramento ao acertar (0,5 dano/turno até fechar com cura ou Kinso-Yaku)."},{"id":"emei","name":"Emei","category":"Curto Alcance","rarity":"Incomum","goldCost":150,"damage":1.25,"durability":50,"reactionBonusOnAttack":1,"specialText":"Hastes giratórias presas à palma; fáceis de ocultar e concedem +1 dado em Velocidade de Reação no momento do ataque."},{"id":"kusarigama","name":"Kusarigama","category":"Médio Alcance","rarity":"Incomum","goldCost":150,"damage":3,"durability":30,"minFisico":3,"isCutting":true,"isHeavyImpact":true,"specialText":"Foice acoplada a corrente pesada; exige Físico 3+ para ser portada e manuseada."},{"id":"katana_tradicional","name":"Katana Tradicional","category":"Médio Alcance","rarity":"Incomum","goldCost":150,"damage":4,"durability":20,"isCutting":true,"isSwordOrKatana":true,"parryCounterAttack":"manejo","specialText":"Lâmina forjada de alta precisão; após aparar um golpe com sucesso, permite realizar um contra-ataque imediato."},{"id":"urumi","name":"Urumi","category":"Médio Alcance","rarity":"Raro","goldCost":500,"damage":1,"durability":30,"isCutting":true,"isLightCutting":true,"urumiBlades":5,"specialText":"Espada-chicote flexível com até 5 pontas de lâmina (1 de dano cada), rolando 1d6 individual por ponta."},{"id":"shuang_gou","name":"Shuang Gou","category":"Médio Alcance","rarity":"Incomum","goldCost":150,"damage":2,"durability":120,"isCutting":true,"isSwordOrKatana":true,"shuangGouBonus":true,"specialText":"Espadas gêmeas de gancho; o 1º ataque acertado num alvo recebe bônus de dano igual ao menor dado da parada."},{"id":"kanabo","name":"Kanabo","category":"Médio Alcance","rarity":"Incomum","goldCost":150,"damage":4,"durability":35,"minFisico":3,"isHeavyImpact":true,"doubleWearOnTarget":true,"bonusVsSkeleton":1,"specialText":"Clava pesada com pinos de ferro; exige Físico 3+. Causa 2x desgaste em armas/armaduras e dano bônus vs esqueletos."},{"id":"celurit","name":"Celurit","category":"Médio Alcance","rarity":"Raro","goldCost":500,"damage":2,"durability":60,"isCutting":true,"specialText":"Foice curva de cabo de 3m; pode enganchar o inimigo à média distância e puxá-lo para o corpo a corpo."},{"id":"sasumata","name":"Sasumata","category":"Médio Alcance","rarity":"Raro","goldCost":500,"damage":1,"durability":40,"pinOnSix":true,"specialText":"Haste longa com forquilha em \"U\"; ao acertar ataque tirando 6 no dado, prende o oponente por 1 turno inteiro."},{"id":"fukiya","name":"Fukiya — Zarabatana","category":"Longo Alcance","rarity":"Comum","goldCost":50,"damage":1,"durability":50,"isRangedProjectile":true,"specialText":"Completamente silenciosa; dispara dardos leves sem revelar posição (veículo principal para venenos à distância)."},{"id":"yumi","name":"Yumi — Arco Longo","category":"Longo Alcance","rarity":"Comum","goldCost":50,"damage":2,"durability":100,"isRangedProjectile":true,"isArrow":true,"specialText":"Arco assimétrico tradicional; única arma capaz de disparar flechas com precisão à longa distância."},{"id":"chakram","name":"Chakram","category":"Longo Alcance","rarity":"Raro","goldCost":500,"damage":6,"durability":10,"isCutting":true,"isRangedProjectile":true,"consumesDurabilityAlways":true,"specialText":"Aro metálico afiado raríssimo; cada arremesso consome 1 de durabilidade (sempre) e retorna à mão no mesmo golpe."},{"id":"jangchang","name":"Jangchang","category":"Longo Alcance","rarity":"Comum","goldCost":50,"damage":3,"durability":80,"isHeavyImpact":true,"reactionVsRangedBonus":2,"specialText":"Lança longa versátil (corpo a corpo ou arremesso); +2 dados em Velocidade de Reação contra projéteis."},{"id":"liu_xing_chui","name":"Liu Xing Chui — Martelo-Meteoro","category":"Longo Alcance","rarity":"Incomum","goldCost":150,"damage":1.25,"durability":20,"isHeavyImpact":true,"dualSpheres":2,"specialText":"Corda longa com 2 esferas de peso (1,25 de dano/20 durabilidade por esfera); ataca até 8m e retorna às mãos."},{"id":"valari","name":"Valari","category":"Longo Alcance","rarity":"Raro","goldCost":500,"damage":2,"durability":50,"isRangedProjectile":true,"specialText":"Bumerangue de guerra metálico que retorna após o impacto e derruba alvos de montarias com 1 golpe."},{"id":"tanegashima","name":"Tanegashima","category":"Longo Alcance","rarity":"Raro","goldCost":500,"damage":3,"durability":100,"isRangedProjectile":true,"isFixedDamage":true,"reloadTurns":1,"isHeavyImpact":true,"specialText":"Arcabuz de fecho de mecha; causa sempre 3 de dano fixo (ignora Manejo) e exige 1 turno inteiro de recarga."},{"id":"horuko_biya","name":"Horuko-biya","category":"Uso Único","rarity":"Incomum","goldCost":150,"damage":3,"durability":1,"isSingleUse":true,"isFireOrExplosive":true,"burnDamagePerTurn":0.5,"specialText":"Bomba incendiária (10m², pode atingir usuário) que deixa todos os atingidos Em Chamas (0,5 dano/turno)."},{"id":"flechas","name":"Flechas","category":"Uso Único","rarity":"Comum","goldCost":50,"damage":2,"durability":1,"isSingleUse":true,"isAmmo":true,"requiresWeaponId":"yumi","isRangedProjectile":true,"isArrow":true,"isFireOrExplosive":true,"burnDamagePerTurn":0.5,"specialText":"Exige arco (Yumi); dano 0 (usa o do arco) e pode ser acesa em chamas para aplicar Em Chamas (0,5 dano/turno)."},{"id":"dardo_comum","name":"Dardo Comum","category":"Uso Único","rarity":"Comum","goldCost":50,"damage":1,"durability":1,"isSingleUse":true,"isAmmo":true,"requiresWeaponId":"fukiya","isRangedProjectile":true,"specialText":"Exige Fukiya; dano 0 (usa o da zarabatana) e pode ser embebido com qualquer consumível Letal (venenos)."},{"id":"fogos_artificio","name":"Fogos de Artifício","category":"Uso Único","rarity":"Raro","goldCost":500,"damage":2,"durability":1,"isSingleUse":true,"isFireOrExplosive":true,"burnDamagePerTurn":0.5,"canBlind":true,"specialText":"Explode em área de 6m deixando atingidos Em Chamas (0,5/turno) e gerando clarão intenso."},{"id":"abura_tsubo","name":"Abura Tsubo","category":"Uso Único","rarity":"Comum","goldCost":50,"damage":1,"durability":1,"isSingleUse":true,"specialText":"Pote de cerâmica que espalha óleo escorregadio em 5m por 3 turnos (1 de dano direto; óleo é inflamável)."},{"id":"huo_tong","name":"Huo Tong","category":"Uso Único","rarity":"Raro","goldCost":500,"damage":1,"durability":1,"isSingleUse":true,"isFireOrExplosive":true,"burnDamagePerTurn":0.5,"specialText":"Tubo lança-chamas de bambu reforçado (4m); dano imediato 1 e deixa alvos Em Chamas (0,5 dano/turno)."},{"id":"bakuchiku","name":"Bakuchiku","category":"Uso Único","rarity":"Incomum","goldCost":150,"damage":2,"durability":1,"isSingleUse":true,"isFireOrExplosive":true,"specialText":"Bombinha explosiva compacta arremessável (2 de dano) que gera estrondo ensurdecedor."},{"id":"di_lei","name":"Di Lei","category":"Uso Único","rarity":"Incomum","goldCost":150,"damage":3,"durability":1,"isSingleUse":true,"isFireOrExplosive":true,"burnDamagePerTurn":0.5,"specialText":"Mina terrestre de pólvora; detona quando alguém pisa em cima (3 dano explosivo + Em Chamas 0,5/turno)."}],"ARMORS":[{"id":"couro_discreto","name":"Couro Discreto","category":"Leve","rarity":"Comum","goldCost":50,"rd":0.5,"durability":10,"specialText":"Nenhuma penalidade. Proteção leve padrão para viajantes e iniciantes."},{"id":"traje_shinobi","name":"Traje Shinobi","category":"Leve","rarity":"Comum","goldCost":50,"rd":0.5,"durability":7,"surpriseReactionDelta":1,"specialText":"Tecido escuro flexível que concede +1 dado em Velocidade de Reação ao sofrer ataques surpresa."},{"id":"zhi_jia","name":"Zhi Jia","category":"Leve","rarity":"Incomum","goldCost":150,"rd":1,"durability":150,"stealthDelta":1,"weakToWetOrFire":true,"specialText":"Papel prensado silencioso (+1 dado em furtividade); se encharcar ou pegar fogo, RD cai para 0."},{"id":"pele_jacare_tubarao","name":"Armadura de Pele de Jacaré ou Tubarão","category":"Leve","rarity":"Incomum","goldCost":150,"rd":1,"durability":200,"lightCuttingReduction":0.5,"specialText":"Escamas ásperas extremamente resistentes que reduzem em -0,5 o dano de armas cortantes leves."},{"id":"kikko","name":"Kikko","category":"Leve","rarity":"Incomum","goldCost":150,"rd":1,"durability":50,"specialText":"Placas hexagonais de ferro ocultas entre tecido comum; totalmente invisível por fora."},{"id":"seda_crua","name":"Armadura de Seda Crua","category":"Leve","rarity":"Raro","goldCost":500,"rd":1,"durability":100,"doubleRdVsArrows":true,"destroyedByFire":true,"specialText":"Dobra a RD (para 2) contra projéteis (flechas/dardos); porém, é destruída se sofrer Em Chamas."},{"id":"rattan","name":"Armadura de Rattan","category":"Leve","rarity":"Incomum","goldCost":150,"rd":1,"durability":60,"specialText":"Tecida com vime leve e oco; protege sem pesar e faz o usuário flutuar automaticamente na água."},{"id":"do_maru","name":"Do-Maru","category":"Média","rarity":"Incomum","goldCost":150,"rd":1.25,"durability":30,"parryReactionBonus":1,"surpriseReactionDelta":-1,"specialText":"A pé, +1 dado de Velocidade de Reação em aparadas, mas impõe -1 dado contra golpes surpresa."},{"id":"okegawa_do","name":"Okegawa-Do","category":"Média","rarity":"Comum","goldCost":50,"rd":1,"durability":70,"reactionPenalty":1,"specialText":"Placas horizontais rebitadas; resistente e acessível, mas impõe -1 dado em Velocidade de Reação."},{"id":"kulah_zirah","name":"Kulah Zirah","category":"Média","rarity":"Incomum","goldCost":150,"rd":1.5,"durability":120,"stealthDelta":-1,"specialText":"Cota de malha reforçada sem travar reflexos, mas impõe -1 dado em furtividade pelo som metálico."},{"id":"dujeonggap","name":"Dujeonggap","category":"Média","rarity":"Incomum","goldCost":150,"rd":1,"durability":230,"reactionPenalty":1,"doubleRdVsArrowsAndCutting":true,"specialText":"Impõe -1 dado em Velocidade de Reação, mas sua RD dobra (para 2) contra flechas e armas cortantes."},{"id":"tatami_gusoku","name":"Tatami-Gusoku","category":"Média","rarity":"Raro","goldCost":500,"rd":2,"durability":100,"specialText":"Armadura articulada dobrável; quando não vestida, dobra-se ao tamanho de uma caixa compacta."},{"id":"lamelas_tibetana","name":"Armadura Tibetana de Lamelas Longas","category":"Média","rarity":"Incomum","goldCost":150,"rd":2,"durability":70,"cuttingExtraRd":0.5,"specialText":"Lamelas verticais sobrepostas; concede +0,5 de RD extra contra ataques cortantes e danos de frio extremo."},{"id":"hotoke_do","name":"Hotoke-Do","category":"Média","rarity":"Raro","goldCost":500,"rd":1,"durability":150,"fidelityClamarBonus":1,"specialText":"Couraça sagrada de um Guardião; reparo custa 3 CP e concede +1 dado em testes de Fidelidade / Clamar."},{"id":"armadura_shogun","name":"Armadura de Shogun","category":"Pesada","rarity":"Raro","goldCost":500,"rd":3,"durability":75,"reactionPenalty":2,"surpriseReactionDelta":-3,"specialText":"Impõe -2 dados em Velocidade de Reação geral e -3 dados contra golpes surpresa (piso mínimo 1)."},{"id":"yukinoshita_do","name":"Yukinoshita-do","category":"Pesada","rarity":"Raro","goldCost":500,"rd":3.5,"durability":100,"minFisico":3,"reactionPenalty":3,"bulletProof":true,"specialText":"À prova de balas (RD 3,5); exige Físico 3+ e reduz Velocidade de Reação em -3 dados (piso 1)."},{"id":"kalkan","name":"Kalkan","category":"Pesada","rarity":"Raro","goldCost":500,"rd":3,"durability":200,"manejoPenalty":1,"reactionPenalty":1,"nullifiesCommonArrows":true,"canFlashBlind":true,"specialText":"Impõe -1 Manejo e Reação. Anula flechas comuns (dano <= 2) e reflete clarão (-2 dados no ataque inimigo)."},{"id":"gyeongbeongap","name":"Gyeongbeongap","category":"Pesada","rarity":"Incomum","goldCost":150,"rd":2,"durability":210,"manejoPenalty":2,"bodyCheckBonusDamage":1.5,"specialText":"Impõe -2 dados em Manejo, mas ataques usando jogo de corpo (Físico) causam +1,5 de dano extra."},{"id":"nio_do","name":"Nio-Do","category":"Pesada","rarity":"Incomum","goldCost":150,"rd":2.25,"durability":70,"reactionPenalty":1,"enemyAutoconfiancaDelta":-1,"specialText":"Couraça demoníaca; impõe -1 dado em Velocidade de Reação, mas reduz em -1 a Autoconfiança dos inimigos."},{"id":"espelho_bronze","name":"Armadura de Espelho de Bronze","category":"Pesada","rarity":"Raro","goldCost":500,"rd":2.5,"durability":120,"manejoPenalty":1,"canFlashBlind":true,"specialText":"Peitoral único de bronze polido; impõe -1 em Manejo, mas redireciona feixes de luz com precisão cirúrgica."},{"id":"sendai_do","name":"Sendai-Do","category":"Pesada","rarity":"Raro","goldCost":500,"rd":2.75,"durability":210,"reactionPenalty":1,"manejoPenalty":1,"frontalReduction":0.5,"specialText":"Impõe -1 em Reação e Manejo, mas sua angulação frontal reduz em -0,5 o dano de golpes frontais diretos."}],"CONSUMABLES":[{"id":"maca","name":"Maçã","subCategory":"Comida","rarity":"Comum","goldCost":50,"healHp":2,"durationTurns":0,"specialText":"Recupera 2 de HP (uso restrito a momentos fora de combate ou pausas seguras)."},{"id":"racao_militar","name":"Ração Militar","subCategory":"Comida","rarity":"Comum","goldCost":50,"healHp":1.5,"bonusVontade":1,"durationTurns":2,"specialText":"Recupera 1,5 de HP e concede +1 em Vontade durante 2 turnos."},{"id":"hyoryogan","name":"Hyoryōgan","subCategory":"Comida","rarity":"Raro","goldCost":500,"bonusReactionDice":1,"bonusManejoDice":1,"durationTurns":10,"specialText":"Ativa após 2 turnos e dura 10: +1 Velocidade de Reação e +1 Manejo (colateral severo em dose múltipla)."},{"id":"umeboshi","name":"Umeboshi","subCategory":"Comida","rarity":"Incomum","goldCost":150,"bonusTemp":-2,"durationTurns":5,"specialText":"Remove tontura/enjoos/confusão naturais; reduz Temperamento em -2 por 5 turnos (piso 1)."},{"id":"bhang_lassi","name":"Bhang Lassi","subCategory":"Comida","rarity":"Raro","goldCost":500,"bonusTemp":1,"durationTurns":10,"specialText":"Bebida com ervas relaxantes; concede +1 em Temperamento durante 10 turnos."},{"id":"efedra","name":"Éfedra","subCategory":"Comida","rarity":"Comum","goldCost":50,"bonusReactionDice":1,"durationTurns":10,"specialText":"Raiz estimulante que afasta sono/fadiga por 10 turnos (corta eficácia do próximo descanso pela metade)."},{"id":"vinho_cobra","name":"Vinho de Cobra","subCategory":"Comida","rarity":"Raro","goldCost":500,"poisonResist":true,"durationTurns":5,"specialText":"Concede 50% de resistência a venenos (reduz dano e atrasa estágios pela metade) por 5 turnos."},{"id":"metsubushi","name":"Metsubushi","subCategory":"Não Letal","rarity":"Comum","goldCost":50,"enemyPenaltyDice":2,"durationTurns":2,"specialText":"Pó cegante soprado no rosto do inimigo; deixa o alvo cego (-2 dados em ataques e Reação) por 2 turnos."},{"id":"kemuridama","name":"Kemuridama","subCategory":"Não Letal","rarity":"Comum","goldCost":50,"bonusReactionDice":2,"durationTurns":3,"specialText":"Bomba de fumaça densa; concede +2 dados em Velocidade de Reação para se esconder ou evadir por 3 turnos."},{"id":"nemuri_ko","name":"Nemuri-ko","subCategory":"Não Letal","rarity":"Incomum","goldCost":150,"enemyPenaltyDice":1,"durationTurns":10,"specialText":"Incenso soporífero (10 turnos): alvos rolam Físico a cada turno ou adormecem até sofrer dano."},{"id":"po_vagalume","name":"Pó de Vaga-lume","subCategory":"Não Letal","rarity":"Incomum","goldCost":150,"durationTurns":10,"specialText":"Pó fosforescente que anula camuflagem nas sombras e revela rastros até ser lavado."},{"id":"kinso_yaku","name":"Kinso-Yaku","subCategory":"Não Letal","rarity":"Incomum","goldCost":150,"healHp":1,"cureBleed":true,"durationTurns":0,"specialText":"Pomada medicinal tradicional de samurais; estanca e anula imediatamente Sangramento."},{"id":"kuso_dama","name":"Kuso-Dama","subCategory":"Não Letal","rarity":"Comum","goldCost":50,"repelCreeper":true,"enemyPenaltyDice":1,"durationTurns":5,"specialText":"Bomba de fedor extremo (5 turnos); causa náusea e é a defesa perfeita para repelir o parasita Rastejante."},{"id":"gengibre_pimenta","name":"Saco de Gengibre e Pimenta","subCategory":"Não Letal","rarity":"Raro","goldCost":500,"durationTurns":10,"specialText":"Mistura aromática irritante que anula completamente o faro de cães e criaturas guiadas pelo olfato."},{"id":"deku_kemuri","name":"Deku-Kemuri","subCategory":"Letal","rarity":"Raro","goldCost":500,"dotDamage":0.5,"dotTurns":3,"enemyPenaltyDice":1,"isPoison":true,"isArea":true,"durationTurns":3,"specialText":"Fumaça venenosa (5m², 3 turnos): causa 0,5 dano/turno e impõe -1 dado em Velocidade de Reação e Manejo."},{"id":"fuko_doku","name":"Fuko-Doku — Veneno de Baiacu","subCategory":"Letal","rarity":"Raro","goldCost":500,"dotDamage":0.75,"dotTurns":10,"enemyPenaltyDice":1,"isPoison":true,"durationTurns":10,"specialText":"Toxina letal (10 turnos até a morte): T3 paralisia (-1 Reação), T5 visão turva, T8 -50% HP, T10 morte."},{"id":"meng_huo_you","name":"Meng Huo You","subCategory":"Letal","rarity":"Proibido","goldCost":2500,"dotDamage":1,"dotTurns":8,"isFire":true,"isArea":true,"durationTurns":8,"specialText":"Óleo incendiário antigo (1 dano de fogo/turno); não pode ser apagado com água (exige terra/Euro)."},{"id":"gu","name":"Gu — Relíquia do Submundo","subCategory":"Letal","rarity":"Proibido","goldCost":2500,"dotDamage":1,"dotTurns":5,"isPoison":true,"durationTurns":5,"specialText":"Veneno ritualístico (5 sessões): dobra todo dano sofrido na 1ª etapa, alucinações, perda de fala e morte."},{"id":"urushi","name":"Urushi","subCategory":"Letal","rarity":"Incomum","goldCost":150,"instantDamage":2,"dotDamage":0.5,"dotTurns":4,"isPoison":true,"durationTurns":10,"specialText":"Seiva da árvore da laca; 2 de dano inicial e cria 1d6 bolhas tóxicas (estouram dando +0,25 dano cada)."},{"id":"sapo_cururu","name":"Veneno de Sapo-Cururu Asiático","subCategory":"Letal","rarity":"Proibido","goldCost":2500,"dotDamage":1,"dotTurns":6,"isPoison":true,"durationTurns":10,"specialText":"Toxina cardíaca fulminante: após 5 turnos provoca infarto de 4 dano imediato; letal em até 10 turnos."},{"id":"cinabrio","name":"Cinzas de Incenso de Cinábrio","subCategory":"Letal","rarity":"Raro","goldCost":500,"enemyPenaltyDice":1,"isPoison":true,"isArea":true,"durationTurns":10,"specialText":"Queima por 5 turnos liberando vapores de mercúrio que causam alucinações severas no ambiente."}],"RITUALS":[{"id":"pergaminho_detonar","name":"Detonar","kind":"Pergaminho","affiliated":true,"guardian":"auro","rarity":"Raro","goldCost":500,"cpCost":2,"minFidelity":3,"riskLevel":"Normal","requirement":"Fidelidade 3 (Auro) + 2 CP | Risco Normal (1)","effect":"Imbui objeto/corpo para explodir causando 5 de dano irredutível a tudo na área.","collateral":"Pode atingir o usuário se detonado no próprio corpo."},{"id":"pergaminho_dissipar","name":"Dissipar","kind":"Pergaminho","affiliated":true,"guardian":"ouro","rarity":"Incomum","goldCost":150,"cpCost":1,"minFidelity":2,"riskLevel":"Falha Crítica","requirement":"Fidelidade 2 (Ouro) + 1 CP | Apenas falha crítica","effect":"Rajada purificadora que dispersa chamas comuns, fumaça e nuvens de veneno básicas.","collateral":"Não dissipa toxinas densas como Fuko-Doku."},{"id":"pergaminho_muro_terra","name":"Muro de Terra","kind":"Pergaminho","affiliated":true,"guardian":"euro","rarity":"Comum","goldCost":50,"cpCost":2,"minFidelity":2,"riskLevel":"Normal","requirement":"Fidelidade 2 (Euro) + 2 CP | Risco Normal (1)","effect":"Ergue barreira de rocha (3m x 5m, 3 turnos) que bloqueia projéteis e abafa Meng Huo You.","collateral":"Nenhum."},{"id":"pergaminho_geiser","name":"Gêiser","kind":"Pergaminho","affiliated":true,"guardian":"iuro","rarity":"Incomum","goldCost":150,"cpCost":1,"minFidelity":3,"riskLevel":"Normal","requirement":"Fidelidade 3 (Iuro) + 1 CP | Risco Normal (1)","effect":"Jato d’água violento (2 de dano no 1º turno) que inunda todo o terreno por 4 turnos.","collateral":"Encharca armaduras como a Zhi Jia."},{"id":"pergaminho_teleporte","name":"Teleporte","kind":"Pergaminho","affiliated":false,"rarity":"Proibido e Raro","goldCost":3000,"hpCost":4,"riskLevel":"Nenhum","requirement":"Sacrifício de 4 HP | Sem falha","effect":"Teleporta tudo em raio de 10m até 200m de distância instantaneamente.","collateral":"Custa 4 HP imediatos."},{"id":"pergaminho_memorial","name":"Memorial","kind":"Pergaminho","affiliated":false,"rarity":"Raro","goldCost":500,"cpCost":1,"hpCost":1,"riskLevel":"Normal","requirement":"1 HP + 1 CP (via Conduíte) | Risco Normal (1)","effect":"Clarão em raio de 6m que apaga a última semana de memória de quem olhar.","collateral":"Alvos atentos testam Reação ou Mente para desviar o olhar."},{"id":"pergaminho_chamado","name":"Chamado","kind":"Pergaminho","affiliated":false,"rarity":"Proibido","goldCost":2500,"cpCost":2,"hpCost":3,"riskLevel":"Nenhum","requirement":"2 CP ou 3 HP | Sem risco","effect":"Atrai instantaneamente todos os espíritos em até 1km para sua localização sem controle.","collateral":"Instaura caos absoluto no local."},{"id":"pergaminho_eliminacao_tatica","name":"Eliminação Tática","kind":"Pergaminho","affiliated":false,"rarity":"Raro","goldCost":500,"cpCost":3,"hpCost":5,"riskLevel":"Nenhum","requirement":"3 CP ou 5 HP + descarte de 1 item Raro+","effect":"Descarta 1 item Raro+ para receber instantaneamente 1 pergaminho Não Filiado à escolha.","collateral":"Consome item Raro ou superior do inventário."},{"id":"luvas_de_auro","name":"Luvas de Auro","kind":"Acessório","affiliated":true,"guardian":"auro","rarity":"Raro","goldCost":500,"minFidelity":3,"requirement":"Físico 1+ e Fidelidade 3+ (Auro)","effect":"Permite que socos desarmados causem 2 de dano base.","collateral":"A cada 3 socos, 1/5 dos músculos sofre super-atrofia até Físico 5 ou Fid. 6."},{"id":"joia_topo_montes","name":"Joia de Cabeça do Topo dos Montes","kind":"Acessório","affiliated":true,"guardian":"ouro","rarity":"Raro","goldCost":500,"minFidelity":4,"requirement":"Fidelidade 4+ (Ouro)","effect":"Organiza perfeitamente na mente todas as informações a cada 5 min, independente do Temperamento.","collateral":"Dor de cabeça leve constante; estilhaça se pressionada por armaduras pesadas."},{"id":"caveira_de_terra","name":"Caveira de Terra","kind":"Acessório","affiliated":true,"guardian":"euro","rarity":"Raro","goldCost":500,"minFidelity":2,"requirement":"Fidelidade 2+ (Euro)","effect":"Monstros Necromantes Frágeis deixam de ser agressivos e agem apenas em legítima defesa.","collateral":"Pessoas com Vontade abaixo de 2 confundem o portador com um monstro."},{"id":"coleira_aquatica","name":"Coleira Aquática","kind":"Acessório","affiliated":true,"guardian":"iuro","rarity":"Incomum","goldCost":150,"minFidelity":2,"requirement":"Fidelidade 2+ (Iuro)","effect":"Permite respirar livremente debaixo d’água por tempo indeterminado.","collateral":"Nenhum."},{"id":"espelho_da_vontade","name":"Espelho da Vontade","kind":"Acessório","affiliated":true,"guardian":"uuro","rarity":"Raro","goldCost":500,"cpCost":2,"minFidelity":4,"requirement":"Fidelidade 4+ (Uuro) e 2 CP por ativação","effect":"Projeta ilusões realistas combatíveis (2d6) usando cópias de itens ou seres próximos.","collateral":"Causa tontura severa (-2 em Velocidade de Reação por 2 turnos)."},{"id":"tongue_armor","name":"Tongue Armor","kind":"Acessório","affiliated":false,"rarity":"Incomum","goldCost":150,"hpCost":2,"requirement":"Sacrifício de sangue (2 HP) para ativar","effect":"Endurece a saliva em projéteis de pedra ocultos para arremessar (1,5 de dano).","collateral":"Exige cuspir constantemente e impede falar normalmente."},{"id":"channel_conduit","name":"Channel Conduit","kind":"Acessório","affiliated":false,"rarity":"Proibido","goldCost":2500,"requirement":"Equipável livremente; recarrega 1 CP ao custo de 1,5 HP","effect":"Libera e armazena até 3 CP para personagem Não Filiado.","collateral":"Impede receber cura espiritual de rituais de Iuro e emite aura profana."},{"id":"conduite_superior","name":"Conduíte Superior","kind":"Acessório","affiliated":false,"rarity":"Proibido","goldCost":2500,"requirement":"Sacrifício único de 7 HP ao equipar; recarrega 1 CP por 1 HP","effect":"Libera e armazena até 6 CP completos para um personagem Não Filiado.","collateral":"Nenhum colateral contínuo após o sacrifício inicial de equipagem."},{"id":"roubo","name":"Roubo","kind":"Acessório","affiliated":false,"rarity":"Proibido e Raro","goldCost":3000,"cpCost":6,"requirement":"Gastar 6 CP por uso","effect":"Absorve e copia 1 habilidade aleatória de um ser morto em forma de pergaminho utilizável.","collateral":"Tentar absorver poderes de Calamidades causa 4 de dano imediato ao usuário."},{"id":"anel_perseguicao","name":"Anel da Perseguição","kind":"Acessório","affiliated":false,"rarity":"Proibido","goldCost":2500,"cpCost":1,"requirement":"1 CP + 1 gota de sangue do alvo","effect":"Revela a localização exata do alvo a qualquer distância.","collateral":"Funde-se ao dedo até a morte e rastreia mesmo após a morte do alvo."},{"id":"pilula_de_zenith","name":"Pílula de Zenith","kind":"Lenda Suprema","affiliated":true,"guardian":"auro","rarity":"Relíquia Única","goldCost":2500,"minFidelity":6,"requirement":"Fidelidade 6 a Auro; abdica para sempre de magia e Técnica","effect":"1d6: em 4-6 eleva atributos de Corpo ao patamar divino 6 até a morte.","collateral":"Em 1-3 permanece sem magia e Técnica sem receber o poder."},{"id":"marca_de_ouro","name":"Marca de Ouro","kind":"Lenda Suprema","affiliated":true,"guardian":"ouro","rarity":"Relíquia Única","goldCost":2500,"minFidelity":6,"requirement":"Fidelidade 6 a Ouro e Temperamento 5","effect":"Enxerga probabilidades reais e rerrola 1 jogada toda rodada em combate.","collateral":"Sacrifica 1 atributo para 1 permanentemente; Temperamento cai para 1 após cada uso."},{"id":"luva_de_euro","name":"Luva de Euro","kind":"Lenda Suprema","affiliated":true,"guardian":"euro","rarity":"Relíquia Única","goldCost":2500,"minFidelity":6,"requirement":"Fidelidade 6 a Euro, Mente 5 e Temperamento 3","effect":"Todo ser morto tocado revive sob seu comando (rolagem 3d6 a cada uso).","collateral":"Se todos os 3d6 falharem, sofre infarto/AVC e perde todas as capacidades mágicas."},{"id":"mascara_de_iuro","name":"Máscara de Iuro","kind":"Lenda Suprema","affiliated":true,"guardian":"iuro","rarity":"Relíquia Única","goldCost":2500,"minFidelity":6,"requirement":"Fidelidade 6 a Iuro e entrega de toda Autoconfiança","effect":"Aura constante de cura em 5m (2 HP/rodada para aliados que não queiram feri-lo).","collateral":"Sofre 2x de dano enquanto usar; se morrer ou quebrar, Iuro toma a alma para sempre."},{"id":"olho_esquerdo_uuro","name":"O Olho Esquerdo de Uuro","kind":"Lenda Suprema","affiliated":true,"guardian":"uuro","rarity":"Relíquia Única","goldCost":2500,"minFidelity":6,"requirement":"Fidelidade 6 a Uuro, Vontade 5 e 2 pergaminhos raros de Vontade","effect":"Concede onisciência de toda a terra até o dia exato da morte do portador.","collateral":"Sem requisitos, substitui o olho à força e faz sentir em dobro toda desgraça."},{"id":"fragmento_natural","name":"Fragmento Natural","kind":"Lenda Suprema","affiliated":false,"guardian":"nao_filiado","rarity":"Relíquia Única","goldCost":2500,"requirement":"5 em todos os atributos de Corpo + 6 CP via Conduítes","effect":"Por 5 turnos, conjura até 3 magias por turno sem custo algum.","collateral":"Se falhar em cumprir requisitos, perde permanentemente toda capacidade mágica."}],"SPELLS":[{"id":"reacao_instantanea","name":"Reação Instantânea","guardian":"auro","elementLabel":"Auro (Fogo)","cpCost":2,"minFidelity":2,"riskLevel":"Nenhum","bonusReactionDice":2,"isFire":true,"requirementText":"Fidelidade 2+ | 2 CP","riskAndRangeText":"Não falha | Pessoal / Instantâneo","effectText":"Permite rerrolar imediatamente todos os dados da parada de Velocidade de Reação."},{"id":"absorcao","name":"Absorção","guardian":"auro","elementLabel":"Auro (Fogo)","cpCost":2,"minAttr":[{"key":"fisico","value":2}],"riskLevel":"Normal","bonusRd":1,"isFire":true,"requirementText":"Físico 2+ | 2 CP","riskAndRangeText":"Normal (1) | Pessoal / 1 turno","effectText":"Endurece o corpo com calor interno, adicionando +1 de RD durante o próximo turno."},{"id":"soco_explosivo","name":"Soco Explosivo","guardian":"auro","elementLabel":"Auro (Fogo)","cpCost":2,"minFidelity":3,"minAttr":[{"key":"fisico","value":3}],"riskLevel":"Super Agravado","instantDamage":4,"isFire":true,"requirementText":"Físico 3+ e Fidelidade 3+ | 2 CP","riskAndRangeText":"Super Agravado (1-3) | Pessoal / 1 soco","effectText":"Concentra combustão nos punhos para que o próximo soco cause 2x o valor do Físico em dano."},{"id":"conexao_fogareu","name":"Conexão de Fogaréu","guardian":"auro","elementLabel":"Auro (Fogo)","cpCost":3,"minFidelity":4,"riskLevel":"Normal","instantDamage":2,"isFire":true,"isArea":true,"requirementText":"Fidelidade 4+ | 3 CP","riskAndRangeText":"Normal (1) | 5m / 3 turnos","effectText":"Queima instantaneamente um item em sua posse à distância para iniciar uma chama intensa no local."},{"id":"fogo_peste","name":"Fogo da Peste","guardian":"auro","elementLabel":"Auro (Fogo)","cpCost":4,"minFidelity":2,"riskLevel":"Super Agravado","instantDamage":2,"isFire":true,"isArea":true,"requirementText":"Fidelidade 2+ | 4 CP","riskAndRangeText":"Super Agravado (1-3) | Raio 5m / 2 turnos","effectText":"Converte chamas em raio de 5m em Chamas da Peste (1 de dano/turno por 2 turnos)."},{"id":"limpo","name":"Limpo","guardian":"auro","elementLabel":"Auro (Fogo)","cpCost":2,"minFidelity":1,"riskLevel":"Agravado","isFire":true,"requirementText":"Fidelidade 1+ | 2 CP","riskAndRangeText":"Agravado (1-2) | 1m / Instantâneo","effectText":"Extingue instantaneamente chamas de até 3 metros de extensão."},{"id":"salto_aereo","name":"Salto Aéreo","guardian":"ouro","elementLabel":"Ouro (Ar)","cpCost":1,"minFidelity":1,"minAttr":[{"key":"temperamento","value":2}],"riskLevel":"Nenhum","bonusReactionDice":1,"isAir":true,"requirementText":"Fidelidade 1+ e Temp. 2+ | 1 CP","riskAndRangeText":"Não falha | 6m / Instantâneo","effectText":"Impulsiona o corpo pelo ar para se deslocar instantaneamente até 6 metros em qualquer direção."},{"id":"air_blow","name":"Air Blow","guardian":"ouro","elementLabel":"Ouro (Ar)","cpCost":1,"minFidelity":1,"minAttr":[{"key":"temperamento","value":2}],"riskLevel":"Normal","instantDamage":2,"isAir":true,"requirementText":"Temp. 2+ e Fidelidade 1+ | 1 CP","riskAndRangeText":"Normal (1) | 5m / Instantâneo","effectText":"Dispara uma explosão concentrada de vento que causa 2 de dano e empurra o alvo 2 metros."},{"id":"air_flow","name":"Air Flow","guardian":"ouro","elementLabel":"Ouro (Ar)","cpCost":3,"minAttr":[{"key":"temperamento","value":4}],"riskLevel":"Agravado","bonusReactionDice":2,"isAir":true,"requirementText":"Temperamento 4+ | 3 CP","riskAndRangeText":"Agravado (1-2) | Raio 12m / Instantâneo","effectText":"Move-se instantaneamente pelo fluxo do ar para qualquer ponto dentro de um raio de 12 metros."},{"id":"clarear","name":"Clarear","guardian":"ouro","elementLabel":"Ouro (Ar)","cpCost":2,"minFidelity":3,"riskLevel":"Normal","isAir":true,"requirementText":"Fidelidade 3+ | 2 CP","riskAndRangeText":"Normal (1) | Pessoal / 2 turnos","effectText":"Limpa a mente como brisa fria, afastando pensamentos ruins, medo e penalidades mentais por 2 turnos."},{"id":"air_trap","name":"Air Trap","guardian":"ouro","elementLabel":"Ouro (Ar)","cpCost":3,"minFidelity":2,"minAttr":[{"key":"temperamento","value":1}],"riskLevel":"Normal","instantDamage":2,"isAir":true,"isArea":true,"requirementText":"Fidelidade 2+ e Temp. 1+ | 3 CP","riskAndRangeText":"Normal (1) | 3m / 3 turnos","effectText":"Planta armadilha invisível de vento comprimido que explode lançando alvos 10 metros para cima."},{"id":"air_bubble","name":"Air Bubble","guardian":"ouro","elementLabel":"Ouro (Ar)","cpCost":4,"minFidelity":3,"minAttr":[{"key":"temperamento","value":3}],"riskLevel":"Agravado","instantDamage":3,"isAir":true,"isArea":true,"requirementText":"Fidelidade 3+ e Temp. 3+ | 4 CP","riskAndRangeText":"Agravado (1-2) | 12m / 3 turnos","effectText":"Cria bolha de ar pressurizado pilotável em 12m; ao tocar algo, explode em 3m causando 3 de dano."},{"id":"falar_com_mortos","name":"Falar com Mortos","guardian":"euro","elementLabel":"Euro (Terra)","cpCost":1,"minFidelity":2,"minAttr":[{"key":"mente","value":3}],"riskLevel":"Normal","isEarth":true,"requirementText":"Fidelidade 2+ e Mente 3+ | 1 CP","riskAndRangeText":"Normal (1) | 10m / 5 turnos","effectText":"Permite conversar, compreender e interrogar todos os mortos em um raio de 10 metros."},{"id":"necromancia_reversa","name":"Necromancia Reversa","guardian":"euro","elementLabel":"Euro (Terra)","cpCost":6,"minFidelity":6,"riskLevel":"Super Agravado","instantDamage":14,"isEarth":true,"isAntiUndead":true,"requirementText":"Fidelidade 6 | 6 CP","riskAndRangeText":"Super Agravado (1-3) | Toque / Instantâneo","effectText":"Destrói instantaneamente criaturas revividas ou mortos-vivos que possuam até 14 de HP."},{"id":"escudo_de_terra","name":"Escudo de Terra","guardian":"euro","elementLabel":"Euro (Terra)","cpCost":2,"minFidelity":3,"riskLevel":"Normal","bonusRd":2,"isEarth":true,"requirementText":"Fidelidade 3+ | 2 CP","riskAndRangeText":"Normal (1) | Pessoal / 1 turno","effectText":"Ergue escudo de rocha à frente que rebate projéteis em até 10 metros de volta à origem."},{"id":"formula_terrestre","name":"Fórmula Terrestre","guardian":"euro","elementLabel":"Euro (Terra)","cpCost":3,"minFidelity":4,"riskLevel":"Super Agravado","instantDamage":3,"isEarth":true,"isArea":true,"requirementText":"Fidelidade 4+ | 3 CP","riskAndRangeText":"Super Agravado (1-3) | 5m / Instantâneo","effectText":"Faz emergir mão colossal de terra de 5m que esmaga tudo dentro causando 3 de dano na área."},{"id":"selva","name":"Selva","guardian":"euro","elementLabel":"Euro (Terra)","cpCost":2,"minFidelity":3,"riskLevel":"Normal","healHp":1,"isEarth":true,"requirementText":"Fidelidade 3+ | 2 CP","riskAndRangeText":"Normal (1) | 4m / 2 turnos","effectText":"Sintoniza os sentidos com o solo para revelar recursos naturais úteis e alimentos escondidos."},{"id":"investigar","name":"Investigar","guardian":"euro","elementLabel":"Euro (Terra)","cpCost":1,"minFidelity":3,"minAttr":[{"key":"mente","value":4}],"riskLevel":"Super Agravado","isEarth":true,"requirementText":"Fidelidade 3+ e Mente 4+ | 1 CP","riskAndRangeText":"Super Agravado (1-3) | 3m / 2 turnos","effectText":"Revela objetos ocultos, armadilhas enterradas (como Di Lei) e passagens secretas no alcance."},{"id":"narciso","name":"Narciso","guardian":"iuro","elementLabel":"Iuro (Água)","cpCost":2,"minFidelity":2,"minAttr":[{"key":"autoconfianca","value":2}],"riskLevel":"Normal","isWater":true,"requirementText":"Fidelidade 2+ e Autoc. 2+ | 2 CP","riskAndRangeText":"Normal (1) | Pessoal / 3 turnos","effectText":"Torna o usuário completamente imune a qualquer efeito ou imposição de Vontade por 3 turnos."},{"id":"desintoxicacao_basica","name":"Desintoxicação Básica","guardian":"iuro","elementLabel":"Iuro (Água)","cpCost":3,"minFidelity":2,"riskLevel":"Normal","curePoison":true,"isWater":true,"isCalming":true,"requirementText":"Fidelidade 2+ | 3 CP","riskAndRangeText":"Normal (1) | Toque / Instantâneo","effectText":"Purifica o organismo tocado, removendo venenos básicos."},{"id":"servico_completo","name":"Serviço Completo","guardian":"iuro","elementLabel":"Iuro (Água)","cpCost":3,"minFidelity":4,"riskLevel":"Agravado","healHp":2,"curePoison":true,"isWater":true,"isCalming":true,"requirementText":"Fidelidade 4+ | 3 CP","riskAndRangeText":"Agravado (1-2) | Toque / Instantâneo","effectText":"Combina cura básica (recupera 2 HP) com desintoxicação básica simultaneamente."},{"id":"abencoado","name":"Abençoado","guardian":"iuro","elementLabel":"Iuro (Água)","cpCost":5,"minFidelity":3,"minAttr":[{"key":"autoconfianca","value":2}],"riskLevel":"Agravado","cureAllStatus":true,"isWater":true,"isCalming":true,"requirementText":"Fidelidade 3+ e Autoc. 2+ | 5 CP","riskAndRangeText":"Agravado (1-2) | Toque / 5 turnos","effectText":"Suspende e anula todos os efeitos de status ativos no alvo (buffs e debuffs) durante 5 turnos."},{"id":"glue","name":"Glue","guardian":"iuro","elementLabel":"Iuro (Água)","cpCost":1,"minFidelity":2,"minAttr":[{"key":"mente","value":2}],"riskLevel":"Perfeito","healHp":1,"isWater":true,"isCalming":true,"requirementText":"Fidelidade 2+ e Mente 2+ | 1 CP","riskAndRangeText":"Perfeito (6) | Toque / Instantâneo","effectText":"Solda novamente um membro decepado ao corpo caso seja o membro original."},{"id":"water_fountain","name":"Water Fountain","guardian":"iuro","elementLabel":"Iuro (Água)","cpCost":4,"minFidelity":4,"riskLevel":"Normal","healHp":1,"isWater":true,"isArea":true,"isCalming":true,"requirementText":"Fidelidade 4+ | 4 CP","riskAndRangeText":"Normal (1) | 3m / 2 turnos","effectText":"Cria fonte de água pura em 3m por 2 turnos; limpa feridas, apaga chamas e remove Kuso-Dama."},{"id":"pregonacao","name":"Pregonação","guardian":"uuro","elementLabel":"Uuro (Vontade)","cpCost":2,"hpCost":1,"minFidelity":2,"riskLevel":"Normal","bonusReactionDice":1,"requirementText":"Fidelidade 2+ | 2 CP + 1 HP","riskAndRangeText":"Normal (1) | Pessoal / 1 turno","effectText":"Uso contra NPCs; obriga declarar exatamente o que o NPC fará no próximo turno."},{"id":"voz_a_distancia","name":"Voz à Distância","guardian":"uuro","elementLabel":"Uuro (Vontade)","cpCost":0,"minFidelity":1,"riskLevel":"Normal","requirementText":"Fidelidade 1+ | 10 Ouro (oferenda)","riskAndRangeText":"Normal (1) | Até 10m / Instantâneo","effectText":"Projeta mentalmente o que quiser dizer à distância para um alvo a até 10 metros."},{"id":"voz_imponente","name":"Voz Imponente","guardian":"uuro","elementLabel":"Uuro (Vontade)","cpCost":1,"minFidelity":3,"riskLevel":"Normal","enemyPenalty":1,"requirementText":"Fidelidade 3+ | 30 Ouro + 1 CP","riskAndRangeText":"Normal (1) | Pessoal / 3 turnos","effectText":"Carrega a voz com autoridade sobrenatural (+2 dados para convencer ou subjugar por intimidação)."},{"id":"voz_estridente","name":"Voz Estridente","guardian":"uuro","elementLabel":"Uuro (Vontade)","cpCost":2,"minAttr":[{"key":"vontade","value":3}],"riskLevel":"Normal","enemyPenalty":1,"isArea":true,"requirementText":"Vontade 3+ | 2 CP","riskAndRangeText":"Normal (1) | Raio 100m / 3 turnos","effectText":"Amplifica o volume da voz em 10x em raio de 100m (ensurdecedor e audível a longas distâncias)."},{"id":"illusio","name":"Illusio","guardian":"uuro","elementLabel":"Uuro (Vontade)","cpCost":3,"minFidelity":2,"minAttr":[{"key":"vontade","value":4}],"riskLevel":"Agravado","bonusReactionDice":2,"requirementText":"Fidelidade 2+ e Vontade 4+ | 3 CP","riskAndRangeText":"Agravado (1-2) | 5m / 5 turnos","effectText":"Cria ilusão sólida, palpável e tocável dentro de 5 metros por 5 turnos."},{"id":"scream","name":"Scream","guardian":"uuro","elementLabel":"Uuro (Vontade)","cpCost":3,"minFidelity":2,"minAttr":[{"key":"vontade","value":4}],"riskLevel":"Agravado","instantDamage":2,"enemyPenalty":1,"isArea":true,"requirementText":"Vontade 4+ e Fidelidade 2+ | 3 CP","riskAndRangeText":"Agravado (1-2) | Raio 5m / 3 turnos","effectText":"Emite grito psíquico em 5m reduzindo em -1 ponto dois atributos/status aleatórios por 3 turnos."},{"id":"filtro","name":"Filtro","guardian":"nao_filiado","elementLabel":"Independente","cpCost":2,"riskLevel":"Nenhum","instantDamage":1,"requirementText":"Conduíte Raro | 2 CP ou 3 HP","riskAndRangeText":"Não aplica | Toque / Instantâneo","effectText":"Ao tocar um alvo, drena todo o CP restante dele e absorve metade para recarregar o Conduíte."},{"id":"analise","name":"Análise","guardian":"nao_filiado","elementLabel":"Independente","cpCost":2,"riskLevel":"Normal","requirementText":"3 HP Máximo mín. | 2 CP ou 2 HP","riskAndRangeText":"Normal (1) | 10m / 2 turnos preparo","effectText":"Após observar um alvo por 2 turnos, decifra completamente as fraquezas táticas de inimigos."},{"id":"acustica","name":"Acústica","guardian":"nao_filiado","elementLabel":"Independente","cpCost":2,"riskLevel":"Nenhum","bonusReactionDice":1,"requirementText":"Classe Ceifeiro | 2 CP","riskAndRangeText":"Nenhum | Raio 5m / 2 turnos","effectText":"Controla propagação sonora dentro da bolha de 5m de 0% a 200%, mantendo 0% vazando para fora."},{"id":"contrato_magico","name":"Contrato Mágico","guardian":"nao_filiado","elementLabel":"Independente","cpCost":2,"hpCost":3,"minAttr":[{"key":"vontade","value":3},{"key":"mente","value":3}],"riskLevel":"Nenhum","requirementText":"Vontade 3+ e Mente 3+ | 2 CP + 3 HP","riskAndRangeText":"Sem risco | Toque / Acordo","effectText":"Formaliza pacto espiritual vinculante com cláusulas, duração e punição sobrenatural."},{"id":"reflexo","name":"Reflexo","guardian":"nao_filiado","elementLabel":"Independente","cpCost":3,"hpCost":1,"minAttr":[{"key":"mente","value":3}],"riskLevel":"Agravado","requirementText":"Mente 3+ | 3 CP (+1 HP/dia ativo)","riskAndRangeText":"Agravado (1-2) | Infinito / Contínuo","effectText":"Marca superfície refletora para enxergar através dela a qualquer distância até desativar."},{"id":"entropia_inanimada","name":"Entropia Inanimada","guardian":"nao_filiado","elementLabel":"Independente","cpCost":4,"minAttr":[{"key":"temperamento","value":3},{"key":"mente","value":3}],"riskLevel":"Super Agravado","instantDamage":2,"requirementText":"Temp. 3+ e Mente 3+ | 4 CP","riskAndRangeText":"Super Agravado (1-3) | Toque / Definitiva","effectText":"Acelera o tempo sobre matéria inanimada em até 5 anos (enferrujando/desgastando equipamentos)."}],"MONSTERS":[{"id":"esqueleto","name":"Esqueleto","family":"Necromantes (Euro/Terra)","tier":"Comum","element":"euro","hp":5,"rd":-0.5,"attackDice":1,"damage":1,"reactionDice":2,"reactionMode":"worst","mentalDice":3,"mentalMode":"worst","cp":0,"isUndead":true,"weakToFireOrExplosive":true,"weakToImpact":true,"extraDamageFromFireExplosiveHeavy":0.5,"abilitiesText":"Absorver (cura 3 HP com esqueletos caídos; 15 vira Chefe); imune a venenos e cegueira química.","weaknessText":"RD -0,5 (+0,5 extra); vulnerável a fogo, explosões, impactos e Caveira de Terra."},{"id":"zumbi","name":"Zumbi","family":"Necromantes (Euro/Terra)","tier":"Comum","element":"euro","hp":4,"rd":-0.25,"attackDice":1,"damage":2,"reactionDice":1,"reactionMode":"best","mentalDice":0,"cp":0,"isUndead":true,"abilitiesText":"Infecção: ao matar ou morder um ser morto, cria uma cópia zumbi exata.","weaknessText":"RD -0,25; luz direta do sol os vaporiza instantaneamente."},{"id":"jiangshi","name":"Jiangshi","family":"Necromantes (Euro/Terra)","tier":"Comum","element":"euro","hp":8,"rd":1,"attackDice":2,"damage":2,"reactionDice":0,"reactionMode":"best","mentalDice":2,"mentalMode":"best","cp":0,"isUndead":true,"abilitiesText":"Salto Cadavérico: salta até 6 metros em único impulso rígido.","weaknessText":"Reação 0d6; locomoção rígida em linha reta (não desvia lateralmente)."},{"id":"krasue","name":"Krasue","family":"Necromantes (Euro/Terra)","tier":"Perigoso","element":"euro","hp":10,"rd":0,"attackDice":2,"damage":1.5,"reactionDice":0,"reactionMode":"best","mentalDice":2,"mentalMode":"best","cp":0,"isUndead":true,"specialId":"krasue","abilitiesText":"Cabeça flutuante (10⁹ HP) que caça à noite; corpo oculto em até 20m tem 1 HP.","weaknessText":"Ao encontrar/destruir o corpo oculto (1 HP) com Investigar ou percepção, morre imediatamente."},{"id":"esqueleto_chefe","name":"Esqueleto Chefe","family":"Necromantes (Euro/Terra)","tier":"Perigoso","element":"euro","hp":16,"rd":0,"attackDice":3,"damage":3,"reactionDice":2,"reactionMode":"worst","mentalDice":3,"mentalMode":"best","cp":0,"isUndead":true,"weakToFireOrExplosive":true,"weakToImpact":true,"extraDamageFromFireExplosiveHeavy":1,"specialId":"esqueleto_chefe","abilitiesText":"Absorção (cura 3-6 HP); Intimidação Sobrenatural (-2 Temp); Lançamento de Restos (5x 0,5 dano).","weaknessText":"RD 0 (+1 extra contra fogo contínuo, impactos pesados e explosões)."},{"id":"black_crow","name":"Black Crow","family":"Necromantes (Euro/Terra)","tier":"Perigoso","element":"euro","hp":10,"rd":0.5,"attackDice":1,"damage":2,"reactionDice":3,"reactionMode":"best","mentalDice":2,"mentalMode":"best","cp":0,"isUndead":true,"weakToLight":true,"specialId":"black_crow","abilitiesText":"Crow Strike (2d6 pior para 4 de dano); Death Food (consome cadáveres curando 50% HP máx).","weaknessText":"Olhos sensíveis à luz (cegado na hora por Fogos de Artifício, Kalkan ou clarões)."},{"id":"kasha","name":"Kasha","family":"Necromantes (Euro/Terra)","tier":"Perigoso","element":"auro","hp":12,"rd":2,"attackDice":2,"damage":1,"reactionDice":3,"reactionMode":"best","mentalDice":1,"mentalMode":"best","cp":0,"isUndead":true,"immuneFire":true,"fireAuraOnMelee":true,"weakToEarth":true,"abilitiesText":"Corpo em Chamas & Imunidade Ígnea: imune a fogo; golpe corpo a corpo deixa atacante Em Chamas (0,5/t).","weaknessText":"Vulnerável a magias e rituais de Euro (Terra)."},{"id":"teke_teke","name":"Teke-Teke","family":"Necromantes (Euro/Terra)","tier":"Perigoso","element":"euro","hp":12,"rd":1,"attackDice":1,"damage":3,"reactionDice":4,"reactionMode":"best","mentalDice":0,"cp":0,"isUndead":true,"abilitiesText":"Arrasto Veloz: percorre 10m em 1s sobre as mãos com garras/lâminas letais.","weaknessText":"Vulnerável a restrição de movimento, Abura Tsubo, Air Trap e deslocamento aéreo."},{"id":"ecos","name":"Ecos","family":"Independentes (Não Filiados)","tier":"Perigoso","element":"independente","hp":1,"rd":0,"attackDice":2,"damage":0,"reactionDice":0,"reactionMode":"best","mentalDice":99,"cp":0,"immunePhysical":true,"ecoMentalAttack":true,"abilitiesText":"Invisível e imune a dano físico. Eco: disputa 2d6 vs Autoconfiança (3 vitórias enlouquecem e possuem).","weaknessText":"Qualquer golpe mágico ou ritualístico o destrói instantaneamente."},{"id":"rastejante","name":"Rastejante","family":"Independentes (Não Filiados)","tier":"Comum","element":"independente","hp":2,"rd":2,"attackDice":1,"damage":1,"reactionDice":0,"reactionMode":"best","mentalDice":0,"cp":0,"creeperBleed":true,"abilitiesText":"Após encostar e aguardar 1 turno, penetra na vítima causando 2 de dano irredutível por turno.","weaknessText":"Reação 0d6; foge imediatamente de Kuso-Dama ou odores fortes."},{"id":"emaranhado_membros","name":"Emaranhado de Membros","family":"Independentes (Não Filiados)","tier":"Calamidade","element":"independente","hp":300,"rd":0,"attackDice":3,"damage":3,"reactionDice":1,"reactionMode":"best","mentalDice":0,"cp":0,"weakToFireOrExplosive":true,"extraDamageFromFireExplosiveHeavy":15,"specialId":"emaranhado","abilitiesText":"100 membros (3 HP cada). Gaiola de Membros: 3d6 prende com 10 membros (3 dano/t e -1 nos dados).","weaknessText":"Cada membro tem 3 HP; extremamente vulnerável a explosões e fogo em área (Horuko-biya, Detonar)."},{"id":"coletor","name":"Coletor","family":"Independentes (Não Filiados)","tier":"Calamidade","element":"independente","hp":30,"rd":2,"attackDice":2,"damage":4,"reactionDice":1,"reactionMode":"best","mentalDice":2,"mentalMode":"best","cp":0,"soulSwapper":true,"specialId":"coletor","abilitiesText":"Troca de Almas: arranca almas e troca fichas entre jogadores aplicando 1 turno de paralisia.","weaknessText":"Desarmar ou roubar sua foice desfaz trocas de alma e quebra sua defesa espiritual."},{"id":"guia","name":"Guia","family":"Independentes (Não Filiados)","tier":"Perigoso","element":"independente","hp":1,"rd":5,"attackDice":0,"damage":0,"reactionDice":0,"reactionMode":"best","mentalDice":0,"cp":0,"isPacifistRetaliator":true,"specialId":"guia","abilitiesText":"Entidade passiva; se atacada, dobra tudo (+1d6 e +3 dano). Maldição Eterna: revive no dia seguinte.","weaknessText":"Qualquer magia de cura o acalma e retorna ao estado pacífico."},{"id":"macaco_auro","name":"Macaco de Auro","family":"Animais Infectados","tier":"Comum","element":"auro","hp":5,"rd":1.25,"attackDice":1,"damage":3,"reactionDice":2,"reactionMode":"best","mentalDice":1,"cp":0,"berserker":true,"abilitiesText":"Berserker: ganha +1 dado em Velocidade de Reação por cada ponto de HP perdido.","weaknessText":"Perde -0,25 de RD por ponto de vida perdido."},{"id":"aguia_ouro","name":"Águia de Ouro","family":"Animais Infectados","tier":"Comum","element":"ouro","hp":5,"rd":0,"attackDice":2,"damage":2,"reactionDice":3,"reactionMode":"best","mentalDice":1,"cp":0,"isRangedAttack":true,"abilitiesText":"Visão Aérea: localiza a quilômetros e dispara rajadas de vento (2d6 para 2 dano; ou 1d6 1,25).","weaknessText":"RD 0; enquanto concentra visão aérea fica vulnerável a emboscadas."},{"id":"abutre_euro","name":"Abutre de Euro","family":"Animais Infectados","tier":"Comum","element":"euro","hp":4,"rd":0.5,"attackDice":2,"damage":3,"reactionDice":2,"reactionMode":"best","mentalDice":2,"cp":0,"isRangedAttack":true,"abilitiesText":"Sepultamento: sela carniças em blocos de pedra e arremessa contra inimigos (2d6 para 3 de dano).","weaknessText":"Atraído facilmente por cheiro de carniça."},{"id":"carpa_iuro","name":"Carpa da Sorte de Iuro","family":"Animais Infectados","tier":"Comum","element":"iuro","hp":3,"rd":2,"attackDice":1,"damage":0.5,"reactionDice":0,"reactionMode":"best","mentalDice":3,"cp":0,"specialId":"carpa_iuro","abilitiesText":"Atrai água para curar toda a vida; se consumida, cura 100% HP e limpa todos os debuffs.","weaknessText":"Reação 0d6; morre em 3 turnos fora d’água."},{"id":"cavalo_uuro","name":"Cavalo de Uuro","family":"Animais Infectados","tier":"Comum","element":"uuro","hp":4,"rd":1,"attackDice":1,"damage":2,"reactionDice":4,"reactionMode":"best","mentalDice":1,"cp":0,"abilitiesText":"Comunica-se telepaticamente com eloquência hipnótica para manipular viajantes.","weaknessText":"Ingênuo e não percebe mentiras."},{"id":"elemental_auro","name":"Elemental de Auro","family":"Elementais & Quimeras","tier":"Perigoso","element":"auro","hp":17,"rd":1.5,"attackDice":2,"damage":1.5,"reactionDice":4,"reactionMode":"best","mentalDice":2,"cp":3,"immuneFire":true,"specialId":"elemental_auro","abilitiesText":"Fortalecimento Corporal (1 CP, recarga 2t: ação extra); Instinto de Auro (3 CP: dobra Reação).","weaknessText":"Vulnerável a magia, péssimo à distância, arrogante e pouco inteligente."},{"id":"elemental_ouro","name":"Elemental de Ouro","family":"Elementais & Quimeras","tier":"Perigoso","element":"ouro","hp":9,"rd":1.25,"attackDice":2,"damage":2.25,"reactionDice":4,"reactionMode":"best","mentalDice":2,"cp":3,"weakToImpact":true,"specialId":"elemental_ouro","abilitiesText":"Esgueirar (atravessa frestas); Charge (a cada 2 turnos rajada automática 1d6 para 1 dano + empurra 3m).","weaknessText":"Dissipa-se ao sofrer impactos diretos contundentes."},{"id":"elemental_euro","name":"Elemental de Euro","family":"Elementais & Quimeras","tier":"Perigoso","element":"euro","hp":16,"rd":3,"attackDice":1,"damage":1.5,"reactionDice":1,"reactionMode":"best","mentalDice":2,"cp":3,"immuneFire":true,"specialId":"elemental_euro","abilitiesText":"Unfire: totalmente imune ao status Em Chamas / Queimando.","weaknessText":"Perde toda a sua RD (cai para 0) ao entrar em contato com água."},{"id":"elemental_iuro","name":"Elemental de Iuro","family":"Elementais & Quimeras","tier":"Perigoso","element":"iuro","hp":7,"rd":1,"attackDice":1,"damage":2,"reactionDice":2,"reactionMode":"best","mentalDice":3,"cp":3,"weakToFireOrExplosive":true,"specialId":"elemental_iuro","abilitiesText":"Sacred Cure: gasta 1 CP para regenerar todo o HP.","weaknessText":"Evapora instantaneamente acima de 60°C ou com reação química/explosiva intensa."},{"id":"elemental_uuro","name":"Elemental de Uuro","family":"Elementais & Quimeras","tier":"Perigoso","element":"uuro","hp":12,"rd":0,"attackDice":1,"damage":0,"reactionDice":1,"reactionMode":"best","mentalDice":2,"cp":4,"mindDominateLowWill":true,"abilitiesText":"Metamorfose; Dominação Mental (subjuga Vontade 1-2); Crescimento de Liderança (+dano/+dados).","weaknessText":"Status base muito fracos antes de dominar vítimas."},{"id":"quimera_auro","name":"Quimera de Auro","family":"Elementais & Quimeras","tier":"Perigoso","element":"auro","hp":40,"rd":4,"attackDice":3,"damage":2,"reactionDice":5,"reactionMode":"best","mentalDice":5,"cp":5,"immuneFire":true,"specialId":"quimera","abilitiesText":"5 CP e rituais de Fogo; Imortalidade Compartilhada (regenera 3 HP/t se irmãs vivas).","weaknessText":"Sofre Dobro de Dano do elemento oposto (Iuro/Água)."},{"id":"quimera_ouro","name":"Quimera de Ouro","family":"Elementais & Quimeras","tier":"Perigoso","element":"ouro","hp":18,"rd":2,"attackDice":3,"damage":1,"reactionDice":3,"reactionMode":"best","mentalDice":7,"cp":5,"specialId":"quimera","abilitiesText":"5 CP e rituais de Ar; Imortalidade Compartilhada (regenera 3 HP/t se irmãs vivas).","weaknessText":"Sofre Dobro de Dano do elemento oposto (Euro/Terra)."},{"id":"quimera_euro","name":"Quimera de Euro","family":"Elementais & Quimeras","tier":"Perigoso","element":"euro","hp":25,"rd":3,"attackDice":3,"damage":1,"reactionDice":1,"reactionMode":"best","mentalDice":3,"cp":5,"specialId":"quimera","abilitiesText":"5 CP e rituais de Terra; Imortalidade Compartilhada (regenera 3 HP/t se irmãs vivas).","weaknessText":"Sofre Dobro de Dano do elemento oposto (Ouro/Ar)."},{"id":"quimera_iuro","name":"Quimera de Iuro","family":"Elementais & Quimeras","tier":"Perigoso","element":"iuro","hp":10,"rd":1,"attackDice":3,"damage":2,"reactionDice":7,"reactionMode":"best","mentalDice":1,"cp":5,"specialId":"quimera","abilitiesText":"5 CP e rituais de Água; Imortalidade Compartilhada (regenera 3 HP/t se irmãs vivas).","weaknessText":"Sofre Dobro de Dano do elemento oposto (Auro/Fogo)."},{"id":"fragmento_auro","name":"Fragmento de Auro","family":"Fragmentos dos Deuses","tier":"Calamidade","element":"auro","hp":45,"rd":1,"attackDice":1,"damage":4,"reactionDice":5,"reactionMode":"best","mentalDice":2,"cp":12,"immuneFire":true,"specialId":"fragmento_auro","abilitiesText":"Físico Divino 6 (300 km/h); Barrage (1d6 em cadeia infinita causando 2 de dano até falhar).","weaknessText":"Condição de Selamento: restrição mágica de movimentos ou afogamento completo."},{"id":"fragmento_ouro","name":"Fragmento de Ouro","family":"Fragmentos dos Deuses","tier":"Calamidade","element":"ouro","hp":30,"rd":0,"attackDice":2,"damage":3,"reactionDice":4,"reactionMode":"best","mentalDice":2,"cp":12,"isRangedAttack":true,"specialId":"fragmento_ouro","abilitiesText":"Tornado (15 dejetos de 2 dano); Roubo de Ar (2d6 vs Físico: 3 dano irredutível por asfixia).","weaknessText":"Condição de Selamento: prender em câmara selada a vácuo."},{"id":"fragmento_euro","name":"Fragmento de Euro","family":"Fragmentos dos Deuses","tier":"Calamidade","element":"euro","hp":50,"rd":5,"attackDice":3,"damage":5,"reactionDice":0,"reactionMode":"best","mentalDice":1,"cp":12,"specialId":"fragmento_euro","abilitiesText":"Lich (3 CP: revive mortos em 100m como esqueletos); Fortaleza de Terra (castelo de rocha).","weaknessText":"Choque Térmico (Fogo + Água em até 3 turnos) faz sofrer TRIPLO de dano por 3 turnos."},{"id":"fragmento_iuro","name":"Fragmento de Iuro","family":"Fragmentos dos Deuses","tier":"Calamidade","element":"iuro","hp":20,"rd":2,"attackDice":2,"damage":1,"reactionDice":3,"reactionMode":"best","mentalDice":1,"cp":12,"immortalInMoisture":true,"specialId":"fragmento_iuro","abilitiesText":"Imortalidade (com umidade no ar HP não cai abaixo de 1); Lâminas d’Água (2 CP: 2d6 para 6 dano).","weaknessText":"Condição de Selamento: secar completamente a umidade do ambiente (calor/Fogo intenso)."},{"id":"fragmento_uuro","name":"Fragmento de Uuro","family":"Fragmentos dos Deuses","tier":"Calamidade","element":"uuro","hp":20,"rd":2,"attackDice":5,"damage":4,"reactionDice":6,"reactionMode":"best","mentalDice":8,"cp":12,"specialId":"fragmento_uuro","abilitiesText":"Acesso a todos os rituais; Buraco Negro (singularidade mata instantaneamente a < 3m).","weaknessText":"Zero defesa contra rituais de selamento espiritual ou técnicas de morte instantânea."}],"MONSTER_THREAT_COSTS":{"esqueleto":3,"zumbi":3,"rastejante":3,"jiangshi":5,"ecos":5,"macaco_auro":5,"aguia_ouro":5,"abutre_euro":5,"carpa_iuro":5,"cavalo_uuro":5,"esqueleto_chefe":12,"black_crow":12,"krasue":12,"kasha":12,"teke_teke":12,"guia":12,"elemental_auro":15,"elemental_ouro":15,"elemental_euro":15,"elemental_iuro":15,"elemental_uuro":15,"quimera_auro":22,"quimera_ouro":22,"quimera_euro":22,"quimera_iuro":22,"coletor":35,"emaranhado_membros":35,"fragmento_auro":45,"fragmento_ouro":45,"fragmento_euro":45,"fragmento_iuro":45,"fragmento_uuro":45}};
+    const WEAPON_MAP = Object.fromEntries(DB.WEAPONS.map(x => [x.id, x]));
+    const ARMOR_MAP = Object.fromEntries(DB.ARMORS.map(x => [x.id, x]));
+    const CONSUMABLE_MAP = Object.fromEntries(DB.CONSUMABLES.map(x => [x.id, x]));
+    const RITUAL_MAP = Object.fromEntries(DB.RITUALS.map(x => [x.id, x]));
+    const SPELL_MAP = Object.fromEntries(DB.SPELLS.map(x => [x.id, x]));
+    const MONSTER_MAP = Object.fromEntries(DB.MONSTERS.map(x => [x.id, x]));
+    const CLASS_MAP = Object.fromEntries(DB.CLASSES.map(x => [x.id, x]));
+    const SUBCLASS_MAP = Object.fromEntries(DB.SUBCLASSES.map(x => [x.id, x]));
+    const GUARDIAN_MAP = Object.fromEntries(DB.GUARDIANS.map(x => [x.id, x]));
+
+    // Emblemas SVG estilo Kamon (5 Guardiões + Não Filiados + 4 Classes)
+    function getKamonSvg(id, size) {
+      const s = size || 18;
+      if (id === 'auro') {
+        return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 32 32" fill="none" aria-hidden="true"><circle cx="16" cy="16" r="14" stroke="#ef4444" stroke-width="1.6"/><path d="M16 6.5C19 10.2 21.5 13 21.5 16.8C21.5 20.1 19 22.8 16 23.8C13 22.8 10.5 20.1 10.5 16.8C10.5 14 12 11.7 13.7 9.8C13.6 12.1 14.8 13.4 16 14.2C15.5 11.5 16.2 9.1 16 6.5Z" fill="#ef4444" fill-opacity="0.88"/></svg>';
+      }
+      if (id === 'ouro') {
+        return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 32 32" fill="none" aria-hidden="true"><circle cx="16" cy="16" r="14" stroke="#38bdf8" stroke-width="1.6"/><path d="M16 7C20.5 7 23.5 10 23.5 13.5C23.5 16.5 21 18.2 18.2 18.2C16.2 18.2 15 17 15 15.6M16 25C11.5 25 8.5 22 8.5 18.5C8.5 15.5 11 13.8 13.8 13.8C15.8 13.8 17 15 17 16.4" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"/><circle cx="16" cy="16" r="2.2" fill="#38bdf8"/></svg>';
+      }
+      if (id === 'euro') {
+        return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 32 32" fill="none" aria-hidden="true"><circle cx="16" cy="16" r="14" stroke="#d97706" stroke-width="1.6"/><polygon points="16,7.5 23.5,12 23.5,20 16,24.5 8.5,20 8.5,12" stroke="#d97706" stroke-width="1.5" fill="#d97706" fill-opacity="0.18"/><path d="M10.5 20L16 11L21.5 20H10.5Z" fill="#d97706" fill-opacity="0.85"/></svg>';
+      }
+      if (id === 'iuro') {
+        return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 32 32" fill="none" aria-hidden="true"><circle cx="16" cy="16" r="14" stroke="#3b82f6" stroke-width="1.6"/><path d="M16 7.5C16 7.5 21 13.5 21 17C21 19.8 18.8 22 16 22C13.2 22 11 19.8 11 17C11 13.5 16 7.5 16 7.5Z" fill="#3b82f6" fill-opacity="0.8"/></svg>';
+      }
+      if (id === 'uuro') {
+        return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 32 32" fill="none" aria-hidden="true"><circle cx="16" cy="16" r="14" stroke="#a855f7" stroke-width="1.6"/><path d="M6.5 16C9.5 11.5 12.8 10 16 10C19.2 10 22.5 11.5 25.5 16C22.5 20.5 19.2 22 16 22C12.8 22 9.5 20.5 6.5 16Z" stroke="#c084fc" stroke-width="1.6" fill="#a855f7" fill-opacity="0.22"/><circle cx="16" cy="16" r="3" fill="#e9d5ff"/></svg>';
+      }
+      return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 32 32" fill="none" aria-hidden="true"><circle cx="16" cy="16" r="14" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="5 3"/><circle cx="16" cy="16" r="6.5" stroke="#cbd5e1" stroke-width="1.4"/><path d="M9 23L23 9" stroke="#991b1b" stroke-width="1.8" stroke-linecap="round"/></svg>';
+    }
+
+    function getClassSvg(id, size) {
+      const s = size || 18;
+      if (id === 'samurai') {
+        return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 32 32" fill="none" aria-hidden="true"><circle cx="16" cy="16" r="14" stroke="#d4af37" stroke-width="1.5"/><path d="M10 10L22 22M22 10L10 22" stroke="#f3efe6" stroke-width="1.8" stroke-linecap="round"/><path d="M11 8L16 12L21 8" stroke="#d4af37" stroke-width="1.7" stroke-linecap="round"/></svg>';
+      }
+      if (id === 'ronin') {
+        return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 32 32" fill="none" aria-hidden="true"><circle cx="16" cy="16" r="14" stroke="#b91c1c" stroke-width="1.5"/><path d="M6.5 17L16 10L25.5 17H6.5Z" fill="#d4af37" fill-opacity="0.28" stroke="#d4af37" stroke-width="1.4"/><path d="M16 17V25" stroke="#f3efe6" stroke-width="1.8" stroke-linecap="round"/></svg>';
+      }
+      if (id === 'ceifeiro') {
+        return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 32 32" fill="none" aria-hidden="true"><circle cx="16" cy="16" r="14" stroke="#a855f7" stroke-width="1.5"/><path d="M19 8C13 9.5 10 14 11 20C12 15 15 12.5 21 12L19 8Z" fill="#e9d5ff"/><path d="M19 9L14 24" stroke="#d4af37" stroke-width="1.8" stroke-linecap="round"/></svg>';
+      }
+      return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 32 32" fill="none" aria-hidden="true"><circle cx="16" cy="16" r="14" stroke="#64748b" stroke-width="1.5"/><path d="M16 6L18.6 13.4L26 16L18.6 18.6L16 26L13.4 18.6L6 16L13.4 13.4L16 6Z" fill="#f3efe6" fill-opacity="0.88"/><circle cx="16" cy="16" r="2.2" fill="#070709"/></svg>';
+    }
+
+    document.getElementById('brand-kamon').innerHTML = getKamonSvg('auro', 24);
+
+    // Partículas Feudais (Pétalas de Sakura & Brasas)
+    (function initAtmosphere() {
+      const canvas = document.getElementById('atmosphere-canvas');
+      if (!canvas) return;
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      let w = canvas.width = window.innerWidth;
+      let h = canvas.height = window.innerHeight;
+      window.addEventListener('resize', () => { w = canvas.width = window.innerWidth; h = canvas.height = window.innerHeight; });
+      const parts = Array.from({ length: 26 }, (_, i) => ({
+        x: Math.random() * w, y: Math.random() * h,
+        sz: 2.2 + Math.random() * 3.5, vx: -0.35 + Math.random() * 0.7,
+        vy: 0.35 + Math.random() * 0.65, rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 0.025, kind: i % 3 === 0 ? 'ember' : 'sakura',
+        op: 0.16 + Math.random() * 0.28
+      }));
+      function frame() {
+        if (!document.hidden) {
+          ctx.clearRect(0, 0, w, h);
+          for (const p of parts) {
+            p.x += p.vx + Math.sin(p.y * 0.012) * 0.18; p.y += p.vy; p.rot += p.vrot;
+            if (p.y > h + 16) { p.y = -12; p.x = Math.random() * w; }
+            if (p.x > w + 16) p.x = -12; else if (p.x < -16) p.x = w + 12;
+            ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.globalAlpha = p.op;
+            if (p.kind === 'ember') {
+              ctx.fillStyle = '#d4af37'; ctx.beginPath(); ctx.arc(0, 0, p.sz * 0.45, 0, Math.PI * 2); ctx.fill();
+            } else {
+              ctx.fillStyle = '#991b1b'; ctx.beginPath(); ctx.ellipse(0, 0, p.sz * 1.1, p.sz * 0.52, 0, 0, Math.PI * 2); ctx.fill();
+            }
+            ctx.restore();
+          }
+        }
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    })();
+
+    // Motor de Áudio Procedural Web Audio API (100% Offline)
+    const SFX = (function createSFX() {
+      let ctx = null, noiseBuf = null, muted = false, vol = 0.45;
+      function ensure() {
+        if (muted || vol <= 0) return null;
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        if (!ctx) ctx = new AC();
+        if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+        if (!noiseBuf) {
+          const len = Math.floor(ctx.sampleRate * 0.5);
+          noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
+          const d = noiseBuf.getChannelData(0);
+          for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+        }
+        return ctx;
+      }
+      return {
+        isMuted: () => muted,
+        setMuted: (m) => { muted = m; if (!m) SFX.bamboo(); },
+        setVol: (v) => { vol = Math.min(1, Math.max(0, v)); },
+        bamboo() {
+          const c = ensure(); if (!c) return;
+          const t = c.currentTime, o = c.createOscillator(), g = c.createGain();
+          o.type = 'triangle'; o.frequency.setValueAtTime(980, t); o.frequency.exponentialRampToValueAtTime(520, t + 0.045);
+          g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(0.22 * vol, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0008, t + 0.065);
+          o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + 0.07);
+        },
+        blade() {
+          const c = ensure(); if (!c) return;
+          const t = c.currentTime;
+          if (noiseBuf) {
+            const n = c.createBufferSource(), f = c.createBiquadFilter(), ng = c.createGain();
+            n.buffer = noiseBuf; f.type = 'bandpass'; f.frequency.setValueAtTime(2200, t); f.frequency.exponentialRampToValueAtTime(5200, t + 0.14); f.Q.value = 2.4;
+            ng.gain.setValueAtTime(0.001, t); ng.gain.linearRampToValueAtTime(0.26 * vol, t + 0.02); ng.gain.exponentialRampToValueAtTime(0.0008, t + 0.18);
+            n.connect(f); f.connect(ng); ng.connect(c.destination); n.start(t); n.stop(t + 0.2);
+          }
+          [1840, 2790, 4160].forEach((freq, idx) => {
+            const o = c.createOscillator(), g = c.createGain();
+            o.type = idx === 0 ? 'sawtooth' : 'sine';
+            o.frequency.setValueAtTime(freq, t + 0.015); o.frequency.exponentialRampToValueAtTime(freq * 0.94, t + 0.36);
+            g.gain.setValueAtTime(0.001, t + 0.015); g.gain.linearRampToValueAtTime((0.12 / (idx + 1)) * vol, t + 0.022); g.gain.exponentialRampToValueAtTime(0.0008, t + 0.38);
+            o.connect(g); g.connect(c.destination); o.start(t + 0.015); o.stop(t + 0.4);
+          });
+        },
+        dice() {
+          const c = ensure(); if (!c) return;
+          const t = c.currentTime;
+          [0, 0.055, 0.11, 0.165].forEach((off, i) => {
+            const o = c.createOscillator(), g = c.createGain();
+            o.type = 'sine'; o.frequency.setValueAtTime(380 + i * 75, t + off); o.frequency.exponentialRampToValueAtTime(160, t + off + 0.032);
+            g.gain.setValueAtTime(0.001, t + off); g.gain.linearRampToValueAtTime(0.2 * vol, t + off + 0.004); g.gain.exponentialRampToValueAtTime(0.0008, t + off + 0.04);
+            o.connect(g); g.connect(c.destination); o.start(t + off); o.stop(t + off + 0.045);
+          });
+        },
+        spirit() {
+          const c = ensure(); if (!c) return;
+          const t = c.currentTime, tk = c.createOscillator(), tg = c.createGain();
+          tk.type = 'sine'; tk.frequency.setValueAtTime(125, t); tk.frequency.exponentialRampToValueAtTime(48, t + 0.28);
+          tg.gain.setValueAtTime(0.001, t); tg.gain.linearRampToValueAtTime(0.38 * vol, t + 0.018); tg.gain.exponentialRampToValueAtTime(0.0008, t + 0.34);
+          tk.connect(tg); tg.connect(c.destination); tk.start(t); tk.stop(t + 0.36);
+          [440, 587.33, 880].forEach((freq, idx) => {
+            const o = c.createOscillator(), g = c.createGain();
+            o.type = 'sine'; o.frequency.setValueAtTime(freq, t + idx * 0.055);
+            g.gain.setValueAtTime(0.001, t + idx * 0.055); g.gain.linearRampToValueAtTime(0.14 * vol, t + idx * 0.055 + 0.02); g.gain.exponentialRampToValueAtTime(0.0008, t + 0.95);
+            o.connect(g); g.connect(c.destination); o.start(t + idx * 0.055); o.stop(t + 1.0);
+          });
+        },
+        boom() {
+          const c = ensure(); if (!c) return;
+          const t = c.currentTime, sb = c.createOscillator(), sg = c.createGain();
+          sb.type = 'sine'; sb.frequency.setValueAtTime(96, t); sb.frequency.exponentialRampToValueAtTime(34, t + 0.55);
+          sg.gain.setValueAtTime(0.001, t); sg.gain.linearRampToValueAtTime(0.55 * vol, t + 0.02); sg.gain.exponentialRampToValueAtTime(0.0008, t + 0.72);
+          sb.connect(sg); sg.connect(c.destination); sb.start(t); sb.stop(t + 0.75);
+          [146.8, 220, 311.1, 523.25].forEach((freq, idx) => {
+            const o = c.createOscillator(), g = c.createGain();
+            o.type = idx % 2 === 0 ? 'triangle' : 'sine'; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(freq * 0.985, t + 1.15);
+            g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime((0.15 / (idx + 1)) * vol, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0008, t + 1.25);
+            o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + 1.3);
+          });
+        },
+        bell() {
+          const c = ensure(); if (!c) return;
+          const t = c.currentTime;
+          [220, 440, 554.37, 659.25, 880].forEach((freq, idx) => {
+            const o = c.createOscillator(), g = c.createGain();
+            o.type = 'sine'; o.frequency.setValueAtTime(freq, t);
+            g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime((0.2 / (idx + 1)) * vol, t + 0.025); g.gain.exponentialRampToValueAtTime(0.0008, t + 1.6);
+            o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + 1.65);
+          });
+        }
+      };
+    })();
+
+    const audioBtn = document.getElementById('btn-audio-toggle');
+    const audioSlider = document.getElementById('sfx-volume');
+    audioBtn.addEventListener('click', () => {
+      const next = !SFX.isMuted();
+      SFX.setMuted(next);
+      audioBtn.textContent = next ? 'Som: Mudo' : 'Som: Ligado';
+    });
+    audioSlider.addEventListener('input', () => {
+      const v = Number(audioSlider.value) / 100;
+      if (v > 0 && SFX.isMuted()) {
+        SFX.setMuted(false);
+        audioBtn.textContent = 'Som: Ligado';
+      }
+      SFX.setVol(v);
+    });
+
+    const PRIMARY_WEAPONS = DB.WEAPONS.filter(w => !w.isSingleUse);
+    const SINGLE_USE_NON_AMMO = DB.WEAPONS.filter(w => w.isSingleUse && !w.isAmmo);
+    const CORPO_KEYS = ['fisico', 'temperamento', 'mente', 'autoconfianca', 'vontade'];
+    const TEC_KEYS = ['manejo', 'sobrevivencia', 'velocidadeReacao'];
+
+    function rollFast(n, mode) {
+      const c = n < 1 ? 1 : (n | 0);
+      let max = 0, min = 7, six = 0;
+      for (let i = 0; i < c; i++) {
+        const r = ((Math.random() * 6) | 0) + 1;
+        if (r > max) max = r;
+        if (r < min) min = r;
+        if (r === 6) six++;
+      }
+      return mode === 'worst' ? { val: min, min, six } : { val: max, min, six };
+    }
+
+    function checkRisk(level) {
+      if (!level || level === 'Nenhum') return true;
+      const r = ((Math.random() * 6) | 0) + 1;
+      if (level === 'Normal' || level === 'Falha Crítica') return r >= 2;
+      if (level === 'Agravado') return r >= 3;
+      if (level === 'Super Agravado') return r >= 4;
+      if (level === 'Perfeito') return r === 6;
+      return true;
+    }
+
+    function genChar(milestone) {
+      const cls = DB.CLASSES[(Math.random() * DB.CLASSES.length) | 0];
+      const subs = DB.SUBCLASSES.filter(s => s.classId === cls.id);
+      const sub = milestone >= 1 ? subs[(Math.random() * subs.length) | 0] : null;
+      const g = DB.GUARDIANS[(Math.random() * DB.GUARDIANS.length) | 0];
+      const attrs = { fisico:1, temperamento:1, mente:1, autoconfianca:1, vontade:1, manejo:1, sobrevivencia:1, velocidadeReacao:1 };
+      let cPts = 5;
+      while (cPts > 0) { const k = CORPO_KEYS[(Math.random()*5)|0]; if (attrs[k]<3) { attrs[k]++; cPts--; } }
+      let tPts = 3;
+      while (tPts > 0) { const k = TEC_KEYS[(Math.random()*3)|0]; if (attrs[k]<3) { attrs[k]++; tPts--; } }
+      const cap = milestone === 0 ? 3 : milestone === 1 ? 4 : 5;
+      const allK = CORPO_KEYS.concat(TEC_KEYS);
+      let mPts = milestone, linkedInc = 0;
+      while (mPts > 0) { const k = allK[(Math.random()*8)|0]; if (attrs[k]<cap) { attrs[k]++; if (g.linkedAttr===k) linkedInc++; mPts--; } }
+      let fid = g.id === 'nao_filiado' ? 0 : Math.min(6, 1 + ((Math.random()*2)|0) + milestone + linkedInc);
+      let maxCp = g.id === 'nao_filiado' ? 0 : (milestone === 0 ? 2 : milestone === 1 ? 4 : 7);
+      const eligW = PRIMARY_WEAPONS.filter(w => !w.minFisico || attrs.fisico >= w.minFisico);
+      const weapon = eligW[(Math.random() * eligW.length) | 0];
+      const eligA = DB.ARMORS.filter(a => !a.minFisico || attrs.fisico >= a.minFisico);
+      const armor = eligA[(Math.random() * eligA.length) | 0];
+      const consumables = [DB.CONSUMABLES[(Math.random() * DB.CONSUMABLES.length) | 0]];
+      const singleUse = [];
+      if (weapon.id === 'yumi') singleUse.push(WEAPON_MAP['flechas']);
+      else if (weapon.id === 'fukiya') singleUse.push(WEAPON_MAP['dardo_comum']);
+      else if (Math.random() < 0.65) singleUse.push(SINGLE_USE_NON_AMMO[(Math.random()*SINGLE_USE_NON_AMMO.length)|0]);
+      const spells = DB.SPELLS.filter(sp => (sp.guardian === g.id || sp.guardian === 'nao_filiado') && (!sp.minFidelity || fid >= sp.minFidelity)).slice(0, Math.ceil(maxCp / 2));
+      return {
+        name: cls.name + (sub ? ' ' + sub.name : ''),
+        classDef: cls, subclass: sub, guardian: g, milestone, fidelity: fid, maxCp,
+        attributes: attrs, maxHp: cls.baseHp + attrs.fisico, weapon, armor, consumables, singleUse, rituals: [], spells
+      };
+    }
+
+    function runBattle(playersBuild, monstersDef, collectLogs) {
+      const players = playersBuild.map((b, idx) => ({
+        id: 'p'+idx, b, hp: b.maxHp, cp: b.maxCp, wDur: b.weapon.durability, aDur: b.armor.durability,
+        usedC: new Set(), usedS: new Set(), clamar: false, reload: 0, dmg: 0, heal: 0, kills: 0, parries: 0
+      }));
+      const monsters = monstersDef.map((d, idx) => ({
+        id: 'm'+idx, d, name: monstersDef.length > 1 ? d.name + ' #' + (idx+1) : d.name,
+        hp: d.hp, maxHp: d.hp, cp: d.cp, dmg: 0, kills: 0, blind: 0, pen: 0
+      }));
+      const logs = [];
+      let turn = 0;
+      while (turn < 35 && players.some(p => p.hp > 0) && monsters.some(m => m.hp > 0)) {
+        turn++;
+        for (const p of players) {
+          if (p.hp <= 0) continue;
+          const aliveM = monsters.filter(m => m.hp > 0);
+          if (!aliveM.length) break;
+          aliveM.sort((a, b) => a.hp - b.hp);
+          const t = aliveM[0];
+          let acted = false;
+          if (!p.clamar && p.b.fidelity >= 4 && p.hp <= p.b.maxHp * 0.35) {
+            p.clamar = true;
+            const r = rollFast(p.b.fidelity, 'best');
+            if (r.val >= 4) { p.hp = Math.min(p.b.maxHp, p.hp + 3); t.hp -= 3; p.dmg += 3; p.heal += 3; if (collectLogs) logs.push({ turn, kind: 'magic', actor: p.b.name, team: 'Time A', text: 'Invocou Clamar (+3 HP, 3 dano espiritual em '+t.name+').', reason: 'HP crítico e Fidelidade 4+' }); }
+            else if (collectLogs) logs.push({ turn, kind: 'magic', actor: p.b.name, team: 'Time A', text: 'Clamar falhou.', reason: 'Tentativa emergencial' });
+            acted = true;
+          }
+          if (!acted && t.d.immunePhysical) {
+            const sp = p.b.spells.find(s => (s.instantDamage || 0) > 0 && p.cp >= s.cpCost);
+            if (sp) {
+              p.cp -= sp.cpCost;
+              if (checkRisk(sp.riskLevel)) { t.hp = 0; p.dmg += 1; p.kills++; if (collectLogs) logs.push({ turn, kind: 'magic', actor: p.b.name, team: 'Time A', text: 'Conjurou '+sp.name+' destruindo '+t.name+'!', reason: 'Alvo Ecos imune a dano físico' }); }
+              else if (collectLogs) logs.push({ turn, kind: 'magic', actor: p.b.name, team: 'Time A', text: 'Falhou no Dado de Risco ao conjurar '+sp.name+'.', reason: 'Alvo imune a físico' });
+              acted = true;
+            }
+          }
+          if (!acted && t.d.creeperBleed) {
+            const kuso = p.b.consumables.find(c => c.id === 'kuso_dama' && !p.usedC.has(c.id));
+            if (kuso) { p.usedC.add(kuso.id); t.hp = 0; p.kills++; if (collectLogs) logs.push({ turn, kind: 'victory', actor: p.b.name, team: 'Time A', text: 'Lançou Kuso-Dama repelindo '+t.name+'!', reason: 'Fraqueza do Rastejante' }); acted = true; }
+          }
+          if (!acted && t.d.weakToFireOrExplosive && !t.d.immuneFire) {
+            const su = p.b.singleUse.find(s => s.isFireOrExplosive && !s.isAmmo && !p.usedS.has(s.id));
+            if (su) {
+              p.usedS.add(su.id);
+              const atk = rollFast(p.b.attributes.manejo, 'best');
+              if (atk.val >= 4) { const d = su.damage + (t.d.extraDamageFromFireExplosiveHeavy || 0); t.hp -= d; p.dmg += d; if (t.hp<=0) p.kills++; if (collectLogs) logs.push({ turn, kind: 'attack', actor: p.b.name, team: 'Time A', text: 'Usou '+su.name+' causando '+d.toFixed(1)+' em '+t.name+'!', reason: 'Vulnerabilidade a fogo/explosão' }); }
+              else if (collectLogs) logs.push({ turn, kind: 'attack', actor: p.b.name, team: 'Time A', text: 'Errou '+su.name+'.', reason: 'Ataque incendiário' });
+              acted = true;
+            }
+          }
+          if (!acted) {
+            if (p.reload > 0) { p.reload = 0; if (collectLogs) logs.push({ turn, kind: 'info', actor: p.b.name, team: 'Time A', text: 'Recarregou Tanegashima.' }); continue; }
+            const atk = rollFast(Math.max(1, p.b.attributes.manejo - (p.b.armor.manejoPenalty || 0)), 'best');
+            if (p.b.weapon.reloadTurns) p.reload = p.b.weapon.reloadTurns;
+            if (atk.val >= 4) {
+              const def = t.d.reactionDice > 0 ? rollFast(t.d.reactionDice, t.d.reactionMode) : { val: 0 };
+              if (t.d.reactionDice > 0 && (def.val === 6 || def.val > atk.val)) {
+                if (collectLogs) logs.push({ turn, kind: 'parry', actor: p.b.name, team: 'Time A', text: t.name+' aparou '+p.b.weapon.name+' (Atk '+atk.val+' vs Def '+def.val+').' });
+              } else if (!t.d.immunePhysical) {
+                const raw = (p.b.weapon.isFixedDamage ? p.b.weapon.damage : p.b.weapon.damage + 0.25 * p.b.attributes.manejo);
+                const dmg = t.d.rd < 0 ? raw - t.d.rd : Math.max(0, raw - t.d.rd);
+                t.hp -= dmg; p.dmg += dmg; if (t.hp <= 0) p.kills++;
+                if (collectLogs) logs.push({ turn, kind: 'attack', actor: p.b.name, team: 'Time A', text: 'Acertou '+t.name+' com '+p.b.weapon.name+' causando '+dmg.toFixed(2)+' de dano.' });
+              }
+            } else if (collectLogs) logs.push({ turn, kind: 'info', actor: p.b.name, team: 'Time A', text: 'Errou golpe com '+p.b.weapon.name+' (dado '+atk.val+').' });
+          }
+        }
+        for (const m of monsters) {
+          if (m.hp <= 0 || m.d.isPacifistRetaliator) continue;
+          const aliveP = players.filter(p => p.hp > 0);
+          if (!aliveP.length) break;
+          const pt = aliveP[(Math.random() * aliveP.length) | 0];
+          const atk = rollFast(Math.max(1, m.d.attackDice), 'best');
+          if (atk.val < 4) { if (collectLogs) logs.push({ turn, kind: 'info', actor: m.name, team: 'Time B', text: m.name+' errou ataque em '+pt.b.name+'.' }); continue; }
+          const defD = Math.max(1, pt.b.attributes.velocidadeReacao - (pt.b.armor.reactionPenalty || 0));
+          const def = rollFast(defD, 'best');
+          if (def.val === 6 || def.val > atk.val) {
+            pt.parries++;
+            if (collectLogs) logs.push({ turn, kind: 'parry', actor: m.name, team: 'Time B', text: pt.b.name+' aparou '+m.name+'!' });
+          } else {
+            const rd = pt.aDur > 0 ? pt.b.armor.rd : 0;
+            if (pt.aDur > 0) pt.aDur--;
+            const dmg = Math.max(0, m.d.damage - rd);
+            pt.hp -= dmg; m.dmg += dmg; if (pt.hp <= 0) m.kills++;
+            if (collectLogs) logs.push({ turn, kind: 'defeat', actor: m.name, team: 'Time B', text: m.name+' acertou '+pt.b.name+' causando '+dmg.toFixed(2)+' de dano.' });
+          }
+        }
+      }
+      const won = players.some(p => p.hp > 0) && monsters.every(m => m.hp <= 0);
+      const tpk = players.every(p => p.hp <= 0);
+      return { won, tpk, turns: turn, players, monsters, logs };
+    }
+
+    // Navegação de abas
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        SFX.bamboo();
+        document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const tab = btn.dataset.tab;
+        ['chaos', 'arena', 'blindwar', 'encyclopedia'].forEach(t => {
+          document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
+        });
+      });
+    });
+
+    // Estado do Modo Caos
+    const chaosCfg = { teamMode: 'duelo_1v1', milestone: 1, tier: 'Todos', fullReport: false, scale: 5000 };
+    let simTimer = null, lastRows = [], sortKey = 'winRate', sortAsc = false;
+
+    function wireGroup(id, key, activeClass) {
+      const el = document.getElementById(id);
+      el.querySelectorAll('button').forEach(b => {
+        b.addEventListener('click', () => {
+          SFX.bamboo();
+          el.querySelectorAll('button').forEach(x => x.classList.remove(activeClass));
+          b.classList.add(activeClass);
+          chaosCfg[key] = key === 'milestone' ? Number(b.dataset.val) : b.dataset.val;
+        });
+      });
+    }
+    wireGroup('cfg-team-mode', 'teamMode', 'primary');
+    wireGroup('cfg-milestone', 'milestone', 'gold');
+    wireGroup('cfg-tier', 'tier', 'primary');
+
+    const chkFull = document.getElementById('chk-full-report');
+    document.getElementById('btn-full-report').addEventListener('click', (e) => {
+      SFX.bamboo();
+      if (e.target !== chkFull) chkFull.checked = !chkFull.checked;
+      chaosCfg.fullReport = chkFull.checked;
+      document.getElementById('btn-full-report').classList.toggle('checked', chkFull.checked);
+    });
+
+    function runAsyncMass(iterations, fromUser) {
+      if (simTimer) { clearTimeout(simTimer); simTimer = null; }
+      if (fromUser) SFX.dice();
+      chaosCfg.scale = iterations;
+      const mPool = chaosCfg.tier === 'Todos' ? DB.MONSTERS : DB.MONSTERS.filter(m => m.tier === chaosCfg.tier);
+      const acc = new Map();
+      const reg = (cat, id, name) => acc.set(cat+':'+id, { cat, id, name, fights:0, wins:0, dmg:0, uses:0 });
+      DB.CLASSES.forEach(c => reg('Classe', c.id, c.name));
+      DB.SUBCLASSES.forEach(s => reg('Subclasse', s.id, s.name));
+      DB.WEAPONS.forEach(w => reg('Arma', w.id, w.name));
+      DB.ARMORS.forEach(a => reg('Armadura', a.id, a.name));
+      DB.CONSUMABLES.forEach(c => reg('Consumível', c.id, c.name));
+      DB.RITUALS.forEach(r => reg('Ritualístico', r.id, r.name));
+      DB.SPELLS.forEach(s => reg('Magia', s.id, s.name));
+      DB.MONSTERS.forEach(m => reg('Monstro', m.id, m.name));
+
+      const bump = (cat, id, won, d, u) => {
+        const r = acc.get(cat+':'+id); if (!r) return;
+        r.fights++; if (won) r.wins++; r.dmg += d; r.uses += u;
+      };
+
+      let done = 0, wins = 0, tpk = 0, turns = 0;
+      const t0 = performance.now();
+      const progWrap = document.getElementById('chaos-progress');
+      const progLbl = document.getElementById('chaos-progress-label');
+      const progBar = document.getElementById('chaos-progress-bar');
+      progWrap.classList.toggle('hidden', iterations <= 5000);
+
+      function step() {
+        const end = Math.min(iterations, done + 5000);
+        for (; done < end; done++) {
+          const pCnt = chaosCfg.teamMode === 'grupo_vs_chefe' || chaosCfg.teamMode === 'equipes_grupo_vs_grupo' ? 3 : 1;
+          const mCnt = chaosCfg.teamMode === 'jogador_vs_horda' || chaosCfg.teamMode === 'equipes_grupo_vs_grupo' ? 3 : 1;
+          const ps = Array.from({ length: pCnt }, () => genChar(chaosCfg.milestone));
+          const ms = Array.from({ length: mCnt }, () => mPool[(Math.random() * mPool.length) | 0]);
+          const res = runBattle(ps, ms, false);
+          turns += res.turns;
+          if (res.won) wins++;
+          if (res.tpk) tpk++;
+          res.players.forEach(pr => {
+            bump('Classe', pr.b.classDef.id, res.won, pr.dmg, 1);
+            if (pr.b.subclass) bump('Subclasse', pr.b.subclass.id, res.won, pr.dmg, 1);
+            bump('Arma', pr.b.weapon.id, res.won, pr.dmg, 1);
+            bump('Armadura', pr.b.armor.id, res.won, pr.dmg, 1);
+            if (chaosCfg.fullReport) {
+              pr.b.consumables.forEach(c => bump('Consumível', c.id, res.won, 0, pr.usedC.has(c.id) ? 1 : 0));
+              pr.b.singleUse.forEach(su => bump('Arma', su.id, res.won, su.damage, pr.usedS.has(su.id) ? 1 : 0));
+              pr.b.spells.forEach(sp => bump('Magia', sp.id, res.won, sp.instantDamage || 0, 1));
+            }
+          });
+          res.monsters.forEach(mr => bump('Monstro', mr.d.id, !res.won, mr.dmg, 1));
+        }
+        const elapsed = performance.now() - t0;
+        progLbl.textContent = 'Simulando... ' + done.toLocaleString('pt-BR') + ' / ' + iterations.toLocaleString('pt-BR') + ' lutas (' + ((done/iterations)*100).toFixed(1) + '%) · ' + (elapsed/1000).toFixed(1) + 's';
+        progBar.style.width = ((done / iterations) * 100) + '%';
+
+        if (done < iterations) { simTimer = setTimeout(step, 0); return; }
+        progWrap.classList.add('hidden');
+        document.getElementById('chaos-last-sample').textContent = 'Última amostra: ' + iterations.toLocaleString('pt-BR') + ' lutas';
+        document.getElementById('kpi-win').textContent = ((wins / iterations) * 100).toFixed(1) + '%';
+        document.getElementById('kpi-turns').textContent = (turns / iterations).toFixed(2);
+        document.getElementById('kpi-tpk').textContent = ((tpk / iterations) * 100).toFixed(1) + '%';
+        document.getElementById('kpi-time').textContent = (elapsed / 1000).toFixed(2) + 's';
+
+        lastRows = Array.from(acc.values()).map(r => ({
+          ...r,
+          winRate: r.fights > 0 ? (r.wins / r.fights) * 100 : 0,
+          avgDmg: r.fights > 0 ? r.dmg / r.fights : 0
+        }));
+        renderChaosPanels();
+        if (fromUser) SFX.bell();
+      }
+      step();
+    }
+
+    function renderChaosPanels() {
+      const minS = Math.max(10, Math.floor(chaosCfg.scale * 0.002));
+      const alerts = lastRows.filter(r => r.fights >= minS && (r.winRate > 85 || r.winRate < 20));
+      document.getElementById('chaos-alerts').innerHTML = alerts.length === 0
+        ? '<div class="muted">Nenhum desbalanceamento extremo (&gt;85% ou &lt;20%) detectado.</div>'
+        : alerts.slice(0, 10).map(a => '<div class="alert-card '+(a.winRate>85?'over':'')+'"><strong>'+a.name+' ('+a.cat+')</strong> · '+a.winRate.toFixed(1)+'% ('+a.fights+' lutas)</div>').join('');
+
+      const bars = (list) => list.map(r => {
+        const icon = r.cat === 'Classe' ? getClassSvg(r.id, 16) : '';
+        return '<div class="bar-row"><div class="bar-top"><span class="kamon-inline">'+icon+'<strong>'+r.name+'</strong> · '+r.fights+' lutas</span><span class="mono">'+r.winRate.toFixed(1)+'%</span></div><div class="bar-track"><div class="bar-fill" style="width:'+r.winRate+'%"></div></div></div>';
+      }).join('');
+      document.getElementById('chaos-classes').innerHTML = bars(lastRows.filter(r => r.cat==='Classe' || r.cat==='Subclasse').filter(r => r.fights>0));
+      document.getElementById('chaos-monsters').innerHTML = bars(lastRows.filter(r => r.cat==='Monstro' && r.fights>0).sort((a,b)=>b.winRate-a.winRate).slice(0,8));
+      renderReportTable();
+    }
+
+    function renderReportTable() {
+      const q = document.getElementById('report-search').value.trim().toLowerCase();
+      const cat = document.getElementById('report-cat').value;
+      const rows = lastRows.filter(r => (cat==='Todas' || r.cat===cat) && (!q || r.name.toLowerCase().includes(q)) && (chaosCfg.fullReport || r.fights > 0))
+        .sort((a,b) => typeof a[sortKey]==='string' ? (sortAsc ? a[sortKey].localeCompare(b[sortKey]) : b[sortKey].localeCompare(a[sortKey])) : (sortAsc ? a[sortKey]-b[sortKey] : b[sortKey]-a[sortKey]));
+      document.getElementById('report-count-lbl').textContent = rows.length + ' registros exibidos';
+      document.getElementById('report-tbody').innerHTML = rows.map(r => '<tr><td>'+r.cat+'</td><td><strong>'+r.name+'</strong></td><td class="mono">'+r.fights+'</td><td class="mono">'+r.wins+'</td><td class="mono">'+r.winRate.toFixed(1)+'%</td><td class="mono">'+r.avgDmg.toFixed(2)+'</td><td class="mono">'+r.uses+'</td></tr>').join('');
+    }
+
+    document.querySelectorAll('#scale-buttons button').forEach(b => b.addEventListener('click', () => runAsyncMass(Number(b.dataset.scale), true)));
+    document.getElementById('btn-cancel-sim').addEventListener('click', () => { SFX.bamboo(); if (simTimer) clearTimeout(simTimer); document.getElementById('chaos-progress').classList.add('hidden'); });
+    document.getElementById('report-search').addEventListener('input', renderReportTable);
+    document.getElementById('report-cat').addEventListener('change', () => { SFX.bamboo(); renderReportTable(); });
+    document.querySelectorAll('th[data-sort]').forEach(th => th.addEventListener('click', () => {
+      SFX.bamboo();
+      if (sortKey === th.dataset.sort) sortAsc = !sortAsc; else { sortKey = th.dataset.sort; sortAsc = false; }
+      renderReportTable();
+    }));
+
+    function dl(name, txt, mime) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([txt], { type: mime }));
+      a.download = name; a.click();
+    }
+    document.getElementById('btn-export-csv').addEventListener('click', () => {
+      SFX.bamboo();
+      const csv = 'Categoria;Nome;Lutas;Vitorias;% Vitoria;Dano Medio;Usos\n' + lastRows.map(r => r.cat+';'+r.name+';'+r.fights+';'+r.wins+';'+r.winRate.toFixed(2)+';'+r.avgDmg.toFixed(2)+';'+r.uses).join('\n');
+      dl('shoriental_v3_relatorio.csv', csv, 'text/csv;charset=utf-8');
+    });
+    document.getElementById('btn-export-txt').addEventListener('click', () => {
+      SFX.bamboo();
+      const txt = lastRows.map(r => '['+r.cat+'] '+r.name+' | Lutas: '+r.fights+' | Vitoria: '+r.winRate.toFixed(1)+'% | Dano: '+r.avgDmg.toFixed(2)).join('\n');
+      dl('shoriental_v3_relatorio.txt', txt, 'text/plain;charset=utf-8');
+    });
+
+    // Mega Arena (1-5 Jogadores vs 1-6 Monstros + Presets + FX Dramáticos)
+    let arenaPlayers = [{ name: 'Kenji', classId: 'samurai', weaponId: 'katana_tradicional', armorId: 'do_maru', guardianId: 'auro', fidelity: 4 }];
+    let arenaMonsters = ['esqueleto_chefe'];
+    function renderArenaBuilders() {
+      document.getElementById('arena-p-count').textContent = arenaPlayers.length;
+      document.getElementById('arena-m-count').textContent = arenaMonsters.length;
+      document.getElementById('arena-players-list').innerHTML = arenaPlayers.map((p, i) => '<div class="log-entry" style="display:grid;gap:8px;"><div style="display:flex;gap:8px;align-items:center;">'+getClassSvg(p.classId, 20)+getKamonSvg(p.guardianId, 20)+'<input type="text" value="'+p.name+'" data-pi="'+i+'" data-f="name" style="flex:1;" /><button class="btn" data-rndp="'+i+'" type="button">Aleatorizar</button>'+(arenaPlayers.length>1?'<button class="btn" data-rmp="'+i+'" type="button">Remover</button>':'')+'</div><div class="grid-4"><select data-pi="'+i+'" data-f="classId">'+DB.CLASSES.map(c=>'<option value="'+c.id+'" '+(p.classId===c.id?'selected':'')+'>'+c.name+'</option>').join('')+'</select><select data-pi="'+i+'" data-f="guardianId">'+DB.GUARDIANS.map(g=>'<option value="'+g.id+'" '+(p.guardianId===g.id?'selected':'')+'>'+g.name+'</option>').join('')+'</select><select data-pi="'+i+'" data-f="weaponId">'+PRIMARY_WEAPONS.map(w=>'<option value="'+w.id+'" '+(p.weaponId===w.id?'selected':'')+'>'+w.name+'</option>').join('')+'</select><select data-pi="'+i+'" data-f="armorId">'+DB.ARMORS.map(a=>'<option value="'+a.id+'" '+(p.armorId===a.id?'selected':'')+'>'+a.name+'</option>').join('')+'</select></div></div>').join('');
+      document.getElementById('arena-monsters-list').innerHTML = arenaMonsters.map((mId, i) => '<div class="log-entry" style="display:flex;gap:8px;align-items:center;"><select data-mi="'+i+'">'+DB.MONSTERS.map(m=>'<option value="'+m.id+'" '+(mId===m.id?'selected':'')+'>'+m.name+' ('+m.tier+' · HP '+m.hp+')</option>').join('')+'</select>'+(arenaMonsters.length>1?'<button class="btn" data-rmm="'+i+'" type="button">Remover</button>':'')+'</div>').join('');
+      document.querySelectorAll('[data-pi]').forEach(el => el.addEventListener('change', () => { arenaPlayers[el.dataset.pi][el.dataset.f] = el.value; if (el.dataset.f === 'classId' || el.dataset.f === 'guardianId') renderArenaBuilders(); }));
+      document.querySelectorAll('[data-rndp]').forEach(el => el.addEventListener('click', () => {
+        SFX.dice();
+        const r = genChar(1);
+        arenaPlayers[el.dataset.rndp] = { name: arenaPlayers[el.dataset.rndp].name, classId: r.classDef.id, weaponId: r.weapon.id, armorId: r.armor.id, guardianId: r.guardian.id, fidelity: r.fidelity };
+        renderArenaBuilders();
+      }));
+      document.querySelectorAll('[data-rmp]').forEach(el => el.addEventListener('click', () => { SFX.bamboo(); arenaPlayers.splice(Number(el.dataset.rmp), 1); renderArenaBuilders(); }));
+      document.querySelectorAll('[data-mi]').forEach(el => el.addEventListener('change', () => { arenaMonsters[el.dataset.mi] = el.value; }));
+      document.querySelectorAll('[data-rmm]').forEach(el => el.addEventListener('click', () => { SFX.bamboo(); arenaMonsters.splice(Number(el.dataset.rmm), 1); renderArenaBuilders(); }));
+    }
+    document.getElementById('btn-add-player').addEventListener('click', () => { if (arenaPlayers.length<5) { SFX.bamboo(); arenaPlayers.push({ name:'Caçador '+(arenaPlayers.length+1), classId:'ronin', weaponId:'kanabo', armorId:'tatami_gusoku', guardianId:'iuro', fidelity:4 }); renderArenaBuilders(); } });
+    document.getElementById('btn-add-monster').addEventListener('click', () => { if (arenaMonsters.length<6) { SFX.bamboo(); arenaMonsters.push('esqueleto'); renderArenaBuilders(); } });
+    document.getElementById('btn-preset-chimeras').addEventListener('click', () => {
+      SFX.bamboo();
+      arenaPlayers = [
+        { name: 'Kenji', classId: 'samurai', weaponId: 'katana_tradicional', armorId: 'do_maru', guardianId: 'auro', fidelity: 4 },
+        { name: 'Akane', classId: 'shinobi', weaponId: 'shuang_gou', armorId: 'tatami_gusoku', guardianId: 'ouro', fidelity: 4 },
+        { name: 'Takeda', classId: 'ronin', weaponId: 'kanabo', armorId: 'yukinoshita_do', guardianId: 'euro', fidelity: 4 }
+      ];
+      arenaMonsters = ['quimera_auro', 'quimera_ouro', 'quimera_euro', 'quimera_iuro'];
+      renderArenaBuilders();
+    });
+    document.getElementById('btn-preset-fragment').addEventListener('click', () => {
+      SFX.bamboo();
+      arenaPlayers = [
+        { name: 'Kenji', classId: 'samurai', weaponId: 'katana_tradicional', armorId: 'do_maru', guardianId: 'auro', fidelity: 4 },
+        { name: 'Akane', classId: 'shinobi', weaponId: 'shuang_gou', armorId: 'tatami_gusoku', guardianId: 'ouro', fidelity: 4 },
+        { name: 'Takeda', classId: 'ronin', weaponId: 'kanabo', armorId: 'yukinoshita_do', guardianId: 'euro', fidelity: 4 },
+        { name: 'Kaori', classId: 'ceifeiro', weaponId: 'kusarigama', armorId: 'oyoroi', guardianId: 'iuro', fidelity: 5 }
+      ];
+      arenaMonsters = ['fragmento_euro'];
+      renderArenaBuilders();
+    });
+
+    function runArenaUI(fromUser) {
+      const ps = arenaPlayers.map(p => {
+        const cls = CLASS_MAP[p.classId];
+        return { name: p.name, classDef: cls, subclass: null, guardian: GUARDIAN_MAP[p.guardianId], milestone: 1, fidelity: p.fidelity, maxCp: 5, attributes: { fisico:3, temperamento:2, mente:2, autoconfianca:2, vontade:2, manejo:3, sobrevivencia:1, velocidadeReacao:2 }, maxHp: cls.baseHp + 3, weapon: WEAPON_MAP[p.weaponId], armor: ARMOR_MAP[p.armorId], consumables: [CONSUMABLE_MAP['kuso_dama']], singleUse: [WEAPON_MAP['horuko_biya']], rituals: [], spells: [SPELL_MAP['air_blow']] };
+      });
+      const ms = arenaMonsters.map(id => MONSTER_MAP[id]);
+      const res = runBattle(ps, ms, true);
+      document.getElementById('arena-winner-lbl').textContent = (res.won ? 'Vitória do Time A' : 'Vitória do Time B') + ' · ' + res.turns + ' turnos';
+      document.getElementById('arena-mvp-box').innerHTML = res.players.map(p => '<div class="log-entry"><span class="kamon-inline">'+getClassSvg(p.b.classDef.id, 16)+'<strong>'+p.b.name+' (Time A)</strong></span> · Dano: '+p.dmg.toFixed(1)+' · HP: '+Math.max(0,p.hp).toFixed(1)+'/'+p.b.maxHp+'</div>').join('') + res.monsters.map(m => '<div class="log-entry"><strong>'+m.name+' (Time B)</strong> · Dano: '+m.dmg.toFixed(1)+' · HP: '+Math.max(0,m.hp).toFixed(1)+'/'+m.maxHp+'</div>').join('');
+      document.getElementById('arena-log-box').innerHTML = res.logs.map(l => '<div class="log-entry"><strong>Turno '+l.turn+' · '+l.actor+'</strong>: '+l.text+(l.reason ? '<div class="muted">IA: '+l.reason+'</div>' : '')+'</div>').join('');
+
+      if (fromUser) {
+        const hasCalamity = ms.some(m => m.tier === 'Calamidade');
+        const hasMagic = res.logs.some(l => l.kind === 'magic');
+        const slash = document.getElementById('blood-slash-overlay');
+        const tabArena = document.getElementById('tab-arena');
+        const mvpPanel = document.getElementById('arena-mvp-panel');
+        const logPanel = document.getElementById('arena-log-panel');
+
+        slash.classList.remove('hidden');
+        if (hasCalamity || !res.won) tabArena.classList.add('arena-shake');
+        if (hasMagic) { mvpPanel.classList.add('arena-spirit-glow'); logPanel.classList.add('arena-spirit-glow'); }
+
+        if (hasCalamity || !res.won) {
+          SFX.boom();
+          if (hasMagic) setTimeout(() => SFX.spirit(), 160);
+        } else if (hasMagic) {
+          SFX.spirit();
+          setTimeout(() => SFX.blade(), 140);
+        } else {
+          SFX.blade();
+        }
+        setTimeout(() => {
+          slash.classList.add('hidden');
+          tabArena.classList.remove('arena-shake');
+          mvpPanel.classList.remove('arena-spirit-glow');
+          logPanel.classList.remove('arena-spirit-glow');
+        }, 850);
+      }
+    }
+    document.getElementById('btn-run-arena').addEventListener('click', () => runArenaUI(true));
+
+    // Enciclopédia Rápida
+    let activeEnc = 'WEAPONS';
+    function renderEnc() {
+      const q = document.getElementById('enc-search').value.trim().toLowerCase();
+      if (activeEnc === 'CLASSES') {
+        const clsCards = DB.CLASSES.filter(c => !q || c.name.toLowerCase().includes(q)).map(c => '<div class="log-entry"><div class="kamon-inline">'+getClassSvg(c.id, 22)+'<strong>'+c.name+'</strong></div><div class="muted">HP '+c.hpFormula+' · '+c.baseAbilityName+'</div><div style="margin-top:4px;">'+c.profile+'</div></div>').join('');
+        const gCards = DB.GUARDIANS.filter(g => !q || g.name.toLowerCase().includes(q)).map(g => '<div class="log-entry"><div class="kamon-inline">'+getKamonSvg(g.id, 22)+'<strong style="color:'+g.colorHex+'">'+g.name+'</strong></div><div class="muted">'+g.element+' · Oposto: '+g.opposite+'</div><div style="margin-top:4px;">'+g.philosophy+'</div></div>').join('');
+        document.getElementById('enc-grid').innerHTML = clsCards + gCards;
+        return;
+      }
+      const list = DB[activeEnc].filter(item => !q || (item.name || '').toLowerCase().includes(q));
+      document.getElementById('enc-grid').innerHTML = list.map(item => {
+        const icon = item.guardian ? getKamonSvg(item.guardian, 16) : '';
+        return '<div class="log-entry"><div class="kamon-inline">'+icon+'<strong>'+item.name+'</strong></div><div class="muted">'+(item.category || item.subCategory || item.kind || item.elementLabel || item.tier || item.hpFormula || '')+'</div><div style="margin-top:4px;">'+(item.specialText || item.effect || item.effectText || item.abilitiesText || item.profile || '')+'</div></div>';
+      }).join('');
+    }
+    document.querySelectorAll('#enc-tabs button').forEach(b => b.addEventListener('click', () => {
+      SFX.bamboo();
+      document.querySelectorAll('#enc-tabs button').forEach(x => x.classList.remove('primary'));
+      b.classList.add('primary');
+      activeEnc = b.dataset.enc;
+      renderEnc();
+    }));
+    document.getElementById('enc-search').addEventListener('input', renderEnc);
+
+    // =========================================================================
+    // ABA 4: GUERRA ÀS CEGAS (DRAFT PVP LOCAL & ONLINE P2P VIA PEERJS)
+    // =========================================================================
+    const UNARMED_W = { id: 'unarmed', name: 'Punhos Desarmados', rarity: 'Comum', damage: 0.5, durability: 999 };
+    const NO_ARMOR_A = { id: 'sem_armadura', name: 'Sem Armadura', rarity: 'Comum', rd: 0, durability: 999 };
+
+    function rarityCost(r) {
+      if (!r || r === 'Comum') return 20;
+      if (r === 'Incomum') return 40;
+      if (r === 'Raro') return 80;
+      return 150;
+    }
+    function spellCost(sp) {
+      const fid = sp.minFidelity || 0;
+      if (fid >= 6 || sp.cpCost >= 5) return 150;
+      if (fid >= 3 || sp.cpCost >= 3) return 80;
+      if (fid >= 2 || sp.cpCost === 2) return 40;
+      return 20;
+    }
+    function weaponDraftCost(wId) {
+      if (!wId || wId === 'unarmed' || !WEAPON_MAP[wId]) return 0;
+      return WEAPON_MAP[wId].rarity === 'Comum' ? 0 : rarityCost(WEAPON_MAP[wId].rarity);
+    }
+    function armorDraftCost(aId) {
+      if (!aId || aId === 'sem_armadura' || !ARMOR_MAP[aId]) return 0;
+      const a = ARMOR_MAP[aId];
+      if (a.category === 'Leve' && a.rarity === 'Comum') return 0;
+      return rarityCost(a.rarity);
+    }
+    function heroFidelityCpUpgrades(h) {
+      const baseFid = h.guardianId === 'nao_filiado' ? 0 : 1;
+      const fidPurchases = Math.max(0, (h.fidelity || 0) - baseFid);
+      const cpExtraPurchases = Math.max(0, (h.extraCp || 0) - fidPurchases);
+      return fidPurchases + cpExtraPurchases;
+    }
+    function heroMaxCpCalc(h) {
+      let cp = h.guardianId === 'nao_filiado' ? 0 : (h.milestone === 0 ? 2 : h.milestone === 1 ? 5 : 8);
+      if ((h.ritualIds || []).includes('conduite_superior')) cp = Math.max(cp, 6);
+      else if ((h.ritualIds || []).includes('channel_conduit')) cp = Math.max(cp, 3);
+      return cp + (h.extraCp || 0);
+    }
+    function maxPreparedForCp(cp) {
+      if (cp <= 0) return 0;
+      return Math.floor((cp + 1) / 2);
+    }
+    function heroCost(h) {
+      let c = 100;
+      const sumA = Object.values(h.attributes).reduce((s, v) => s + v, 0);
+      c += Math.max(0, sumA - 8) * 40;
+      c += heroFidelityCpUpgrades(h) * 40;
+      if (h.milestone >= 1) c += 80;
+      if (h.milestone >= 2) c += 120;
+      c += weaponDraftCost(h.weaponId);
+      c += armorDraftCost(h.armorId);
+      (h.consumableIds || []).forEach(id => { if (CONSUMABLE_MAP[id]) c += rarityCost(CONSUMABLE_MAP[id].rarity); });
+      (h.singleUseIds || []).forEach(id => { if (WEAPON_MAP[id]) c += rarityCost(WEAPON_MAP[id].rarity); });
+      (h.ritualIds || []).forEach(id => { if (RITUAL_MAP[id]) c += rarityCost(RITUAL_MAP[id].rarity); });
+      (h.spellIds || []).forEach(id => { if (SPELL_MAP[id]) c += spellCost(SPELL_MAP[id]); });
+      return c;
+    }
+    function sideACost(list) { return list.reduce((s, h) => s + heroCost(h), 0); }
+    function monsterThreatCost(mId, bB) {
+      const base = DB.MONSTER_THREAT_COSTS[mId] || 5;
+      if (bB && bB > 0 && bB < 3 && base === 3) return bB;
+      return base;
+    }
+    function sideBCost(list, bB) {
+      if (bB && bB > 0 && bB < 3 && list.length === 1 && DB.MONSTER_THREAT_COSTS[list[0]] === 3) return bB;
+      return list.reduce((s, id) => s + (DB.MONSTER_THREAT_COSTS[id] || 5), 0);
+    }
+
+    const bw = {
+      mode: 'local',
+      phase: 'draft_a',
+      rollA: null,
+      heroes: [],
+      selHero: 0,
+      rollB: null,
+      monsters: [],
+      mTier: 'Todos',
+      onlineRole: 'none',
+      roomCode: '',
+      peer: null,
+      conn: null,
+      p2pConnected: false,
+      localLocked: false,
+      oppLocked: false,
+      result: null
+    };
+
+    function newHeroObj(idx) {
+      const names = ['Kenshin', 'Sora', 'Takeshi', 'Hana', 'Daichi'];
+      return {
+        name: names[idx % names.length],
+        classId: 'samurai',
+        subclassId: 'shogun',
+        milestone: 0,
+        guardianId: 'auro',
+        fidelity: 1,
+        extraCp: 0,
+        attributes: { fisico:1, temperamento:1, mente:1, autoconfianca:1, vontade:1, manejo:1, sobrevivencia:1, velocidadeReacao:1 },
+        weaponId: 'katana_basica',
+        armorId: 'couro_discreto',
+        consumableIds: [],
+        singleUseIds: [],
+        ritualIds: [],
+        spellIds: []
+      };
+    }
+
+    function bwCleanupPeer() {
+      if (bw.conn) { try { bw.conn.close(); } catch {} bw.conn = null; }
+      if (bw.peer) { try { bw.peer.destroy(); } catch {} bw.peer = null; }
+      bw.p2pConnected = false; bw.onlineRole = 'none'; bw.roomCode = ''; bw.localLocked = false; bw.oppLocked = false;
+      document.getElementById('bw-room-display').classList.add('hidden');
+      document.getElementById('bw-p2p-ready-badges').textContent = '';
+    }
+
+    function bwReset(keepConn) {
+      bw.phase = 'draft_a'; bw.rollA = null; bw.heroes = []; bw.selHero = 0; bw.rollB = null; bw.monsters = []; bw.result = null;
+      bw.localLocked = false; bw.oppLocked = false;
+      if (!keepConn && bw.mode === 'online' && bw.conn && bw.conn.open) {
+        bw.conn.send({ type: 'reset_draft' });
+      }
+      renderBlindWar();
+    }
+
+    function buildBattleActorsA() {
+      return bw.heroes.map(h => {
+        const cls = CLASS_MAP[h.classId];
+        const sub = h.milestone >= 1 ? SUBCLASS_MAP[h.subclassId] : null;
+        const g = GUARDIAN_MAP[h.guardianId];
+        const maxCp = heroMaxCpCalc(h);
+        return {
+          name: h.name || cls.name,
+          classDef: cls,
+          subclass: sub,
+          guardian: g,
+          milestone: h.milestone,
+          fidelity: g.id === 'nao_filiado' ? 0 : h.fidelity,
+          maxCp,
+          attributes: h.attributes,
+          maxHp: cls.baseHp + h.attributes.fisico,
+          weapon: h.weaponId === 'unarmed' ? UNARMED_W : WEAPON_MAP[h.weaponId],
+          armor: h.armorId === 'sem_armadura' ? NO_ARMOR_A : ARMOR_MAP[h.armorId],
+          consumables: (h.consumableIds || []).map(id => CONSUMABLE_MAP[id]).filter(Boolean),
+          singleUse: (h.singleUseIds || []).map(id => WEAPON_MAP[id]).filter(Boolean),
+          rituals: (h.ritualIds || []).map(id => RITUAL_MAP[id]).filter(Boolean),
+          spells: (h.spellIds || []).map(id => SPELL_MAP[id]).filter(Boolean)
+        };
+      });
+    }
+
+    function triggerBwBattleFx(res, ms) {
+      const hasCal = ms.some(m => m.tier === 'Calamidade');
+      const hasMag = res.logs.some(l => l.kind === 'magic');
+      const slash = document.getElementById('blood-slash-overlay');
+      const tabBw = document.getElementById('tab-blindwar');
+      slash.classList.remove('hidden');
+      if (hasCal || !res.won) tabBw.classList.add('arena-shake');
+      if (hasCal || !res.won) { SFX.boom(); if (hasMag) setTimeout(() => SFX.spirit(), 160); }
+      else if (hasMag) { SFX.spirit(); setTimeout(() => SFX.blade(), 140); }
+      else SFX.blade();
+      setTimeout(() => { slash.classList.add('hidden'); tabBw.classList.remove('arena-shake'); }, 850);
+    }
+
+    function executeBwBattle() {
+      const ps = buildBattleActorsA();
+      const ms = bw.monsters.map(id => MONSTER_MAP[id]);
+      const res = runBattle(ps, ms, true);
+      bw.result = res;
+      bw.phase = 'revealed';
+      triggerBwBattleFx(res, ms);
+      renderBlindWar();
+      if (bw.mode === 'online' && bw.onlineRole === 'host' && bw.conn && bw.conn.open) {
+        bw.conn.send({ type: 'battle_sync', rollA: bw.rollA, rollB: bw.rollB, heroes: bw.heroes, monsters: bw.monsters, result: res });
+      }
+    }
+
+    function wireBwConn(conn, role) {
+      bw.conn = conn;
+      conn.on('open', () => {
+        bw.p2pConnected = true;
+        document.getElementById('bw-p2p-fallback').classList.add('hidden');
+        document.getElementById('bw-p2p-status').textContent = role === 'host'
+          ? 'Oponente conectado! Você comanda o Lado A (Caçadores).'
+          : 'Conectado! Você comanda o Lado B (Mestre dos Monstros).';
+        SFX.bell();
+        renderBlindWar();
+      });
+      conn.on('data', (pkt) => {
+        if (!pkt) return;
+        if (pkt.type === 'ready_status') {
+          bw.oppLocked = !!pkt.ready;
+          if (bw.oppLocked && bw.localLocked) {
+            if (bw.onlineRole === 'host') conn.send({ type: 'reveal_roster', side: 'A', heroes: bw.heroes, rollA: bw.rollA });
+            else conn.send({ type: 'reveal_roster', side: 'B', monsters: bw.monsters, rollB: bw.rollB });
+          }
+          renderBlindWar();
+        } else if (pkt.type === 'reveal_roster') {
+          if (pkt.side === 'B' && bw.onlineRole === 'host') {
+            bw.monsters = pkt.monsters || []; bw.rollB = pkt.rollB;
+            executeBwBattle();
+          } else if (pkt.side === 'A' && bw.onlineRole === 'guest') {
+            bw.heroes = pkt.heroes || []; bw.rollA = pkt.rollA;
+          }
+        } else if (pkt.type === 'battle_sync' && pkt.result) {
+          bw.rollA = pkt.rollA; bw.rollB = pkt.rollB; bw.heroes = pkt.heroes || []; bw.monsters = pkt.monsters || [];
+          bw.result = pkt.result; bw.phase = 'revealed';
+          triggerBwBattleFx(pkt.result, bw.monsters.map(id => MONSTER_MAP[id]));
+          renderBlindWar();
+        } else if (pkt.type === 'reset_draft') {
+          bwReset(true);
+        }
+      });
+      conn.on('close', () => { bw.p2pConnected = false; document.getElementById('bw-p2p-status').textContent = 'Oponente desconectado.'; renderBlindWar(); });
+    }
+
+    function renderBlindWar() {
+      document.getElementById('bw-mode-local').classList.toggle('primary', bw.mode === 'local');
+      document.getElementById('bw-mode-online').classList.toggle('primary', bw.mode === 'online');
+      document.getElementById('bw-online-box').classList.toggle('hidden', bw.mode !== 'online');
+
+      const showCurtain = bw.mode === 'local' && bw.phase === 'curtain_to_b';
+      const showRevealed = bw.phase === 'revealed' && bw.result;
+      const showA = !showRevealed && ((bw.mode === 'local' && bw.phase === 'draft_a') || (bw.mode === 'online' && bw.onlineRole === 'host'));
+      const showB = !showRevealed && ((bw.mode === 'local' && bw.phase === 'draft_b') || (bw.mode === 'online' && bw.onlineRole === 'guest'));
+
+      document.getElementById('bw-curtain-box').classList.toggle('hidden', !showCurtain);
+      document.getElementById('bw-side-a-panel').classList.toggle('hidden', !showA);
+      document.getElementById('bw-side-b-panel').classList.toggle('hidden', !showB);
+      document.getElementById('bw-revealed-box').classList.toggle('hidden', !showRevealed);
+
+      if (bw.mode === 'online' && bw.p2pConnected) {
+        document.getElementById('bw-p2p-ready-badges').textContent = 'Você: ' + (bw.localLocked ? 'Travado' : 'Em Draft') + ' · Oponente: ' + (bw.oppLocked ? 'Pronto!' : 'Em Sigilo...');
+      }
+
+      if (showCurtain) {
+        document.getElementById('bw-curtain-desc').textContent = 'Os Caçadores do Lado A (' + bw.heroes.length + ' recrutado(s)) estão ocultos. Passe o computador para o Mestre dos Monstros.';
+      }
+
+      if (showA) {
+        document.getElementById('bw-roll-2d6').classList.toggle('hidden', bw.rollA !== null);
+        document.getElementById('bw-side-a-body').classList.toggle('hidden', bw.rollA === null);
+        if (bw.rollA) {
+          const spentA = sideACost(bw.heroes);
+          const remA = bw.rollA.budget - spentA;
+          document.getElementById('bw-budget-a-lbl').textContent = '2d6 (' + bw.rollA.d1 + '+' + bw.rollA.d2 + '=' + bw.rollA.sum + ') · Restante: ' + remA + ' / ' + bw.rollA.budget + ' pts';
+          document.getElementById('bw-add-hero').disabled = bw.localLocked || bw.heroes.length >= 5 || remA < 100;
+          document.getElementById('bw-heroes-tabs').innerHTML = bw.heroes.map((h, i) => '<span class="btn-row" style="gap:4px;"><button class="btn ' + (bw.selHero === i ? 'gold' : '') + '" data-bwh="' + i + '">' + h.name + ' (' + heroCost(h) + 'p)</button>' + (!bw.localLocked ? '<button class="btn" data-bwrmh="' + i + '">X</button>' : '') + '</span>').join('');
+          const h = bw.heroes[bw.selHero];
+          if (h) {
+            const cap = h.milestone === 0 ? 3 : h.milestone === 1 ? 4 : 5;
+            const curWCost = weaponDraftCost(h.weaponId);
+            const curACost = armorDraftCost(h.armorId);
+            const curMaxCp = heroMaxCpCalc(h);
+            const curFidUpgrades = heroFidelityCpUpgrades(h);
+            const maxSpells = maxPreparedForCp(curMaxCp);
+            const attrHtml = Object.keys(h.attributes).map(k => '<div class="log-entry" style="display:flex;justify-content:space-between;align-items:center;padding:6px 8px;"><span>' + k + ': <strong class="mono">' + h.attributes[k] + '</strong></span><span style="display:flex;gap:4px;"><button class="btn" style="padding:2px 7px;" data-bwat="-1" data-bwak="' + k + '" ' + (h.attributes[k] <= 1 ? 'disabled' : '') + '>-</button><button class="btn" style="padding:2px 7px;" data-bwat="1" data-bwak="' + k + '" ' + (h.attributes[k] >= cap || remA < 40 ? 'disabled' : '') + '>+</button></span></div>').join('');
+            const fidBarHtml = '<div class="log-entry" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;"><div><strong style="color:var(--gold);">+1 Fidelidade / CP Máx (40 pts)</strong> <span class="muted">Fid ' + h.fidelity + '/6 · CP Máx: ' + curMaxCp + ' · Upgrades: +' + curFidUpgrades + '</span></div><div style="display:flex;gap:6px;align-items:center;"><button class="btn" style="padding:2px 9px;" data-bwfid="-1" ' + (curFidUpgrades <= 0 ? 'disabled' : '') + '>-</button><span class="mono">Fid ' + h.fidelity + ' · CP ' + curMaxCp + '</span><button class="btn" style="padding:2px 9px;" data-bwfid="1" ' + (remA < 40 ? 'disabled' : '') + '>+</button></div></div>';
+            const consHtml = DB.CONSUMABLES.map(c => {
+              const active = (h.consumableIds || []).includes(c.id);
+              const cc = rarityCost(c.rarity);
+              return '<button type="button" class="btn ' + (active ? 'primary' : '') + '" data-bwcons="' + c.id + '" ' + (!active && cc > remA ? 'disabled' : '') + '>' + c.name + ' (' + cc + 'p)</button>';
+            }).join('');
+            const spHtml = DB.SPELLS.filter(sp => sp.guardian === h.guardianId || sp.guardian === 'nao_filiado').map(sp => {
+              const active = (h.spellIds || []).includes(sp.id);
+              const sc = spellCost(sp);
+              const atCap = !active && (h.spellIds || []).length >= maxSpells;
+              return '<button type="button" class="btn ' + (active ? 'gold' : '') + '" data-bwsp="' + sp.id + '" ' + (atCap || (!active && sc > remA) ? 'disabled' : '') + '>' + sp.name + ' (' + sc + 'p)</button>';
+            }).join('');
+            document.getElementById('bw-hero-editor').innerHTML =
+              '<div class="grid-4" style="margin-bottom:10px;">' +
+              '<input type="text" id="bw-h-name" value="' + h.name + '" />' +
+              '<select id="bw-h-class">' + DB.CLASSES.map(c => '<option value="' + c.id + '" ' + (h.classId === c.id ? 'selected' : '') + '>' + c.name + '</option>').join('') + '</select>' +
+              '<select id="bw-h-guard">' + DB.GUARDIANS.map(g => '<option value="' + g.id + '" ' + (h.guardianId === g.id ? 'selected' : '') + '>' + g.name + ' (' + g.element + ')</option>').join('') + '</select>' +
+              '<div class="btn-row"><button class="btn ' + (h.milestone===0?'primary':'') + '" data-bwm="0">Base (0)</button><button class="btn ' + (h.milestone===1?'primary':'') + '" data-bwm="1">M1 (+80)</button><button class="btn ' + (h.milestone===2?'primary':'') + '" data-bwm="2">M2 (+120)</button></div>' +
+              '</div>' +
+              '<div class="grid-4" style="margin-bottom:10px;">' + attrHtml + '</div>' +
+              fidBarHtml +
+              '<div class="grid-2" style="margin-bottom:10px;">' +
+              '<select id="bw-h-weapon"><option value="unarmed">Punhos Desarmados (0 pts)</option>' + PRIMARY_WEAPONS.map(w => { const wc = weaponDraftCost(w.id); const okF = !w.minFisico || h.attributes.fisico >= w.minFisico; const okC = wc - curWCost <= remA; return '<option value="' + w.id + '" ' + (h.weaponId === w.id ? 'selected' : '') + ' ' + ((!okF || (!okC && h.weaponId !== w.id)) ? 'disabled' : '') + '>' + w.name + ' (' + (wc === 0 ? '0p Grátis' : wc + 'p') + ')</option>'; }).join('') + '</select>' +
+              '<select id="bw-h-armor"><option value="sem_armadura">Sem Armadura (0 pts)</option>' + DB.ARMORS.map(a => { const ac = armorDraftCost(a.id); const okF = !a.minFisico || h.attributes.fisico >= a.minFisico; const okC = ac - curACost <= remA; return '<option value="' + a.id + '" ' + (h.armorId === a.id ? 'selected' : '') + ' ' + ((!okF || (!okC && h.armorId !== a.id)) ? 'disabled' : '') + '>' + a.name + ' (' + (ac === 0 ? '0p Grátis' : ac + 'p') + ' · RD ' + a.rd + ')</option>'; }).join('') + '</select>' +
+              '</div>' +
+              '<div class="grid-2">' +
+              '<div><div class="muted" style="margin-bottom:4px;">Consumíveis (20/40/80/150 pts)</div><div class="btn-row" style="max-height:110px;overflow-y:auto;">' + consHtml + '</div></div>' +
+              '<div><div class="muted" style="margin-bottom:4px;">Magias Preparadas (' + (h.spellIds || []).length + '/' + maxSpells + ')</div><div class="btn-row" style="max-height:110px;overflow-y:auto;">' + (spHtml || '<span class="muted">Sem magias disponíveis</span>') + '</div></div>' +
+              '</div>';
+            document.getElementById('bw-h-name').addEventListener('input', e => { h.name = e.target.value; });
+            document.getElementById('bw-h-class').addEventListener('change', e => { h.classId = e.target.value; h.subclassId = DB.SUBCLASSES.find(s => s.classId === h.classId).id; renderBlindWar(); });
+            document.getElementById('bw-h-guard').addEventListener('change', e => { h.guardianId = e.target.value; h.fidelity = h.guardianId === 'nao_filiado' ? 0 : Math.max(1, h.fidelity); h.extraCp = 0; h.spellIds = []; renderBlindWar(); });
+            document.querySelectorAll('[data-bwm]').forEach(b => b.addEventListener('click', () => {
+              const nm = Number(b.dataset.bwm); const prevM = h.milestone; h.milestone = nm;
+              const nCap = nm === 0 ? 3 : nm === 1 ? 4 : 5;
+              Object.keys(h.attributes).forEach(k => { if (h.attributes[k] > nCap) h.attributes[k] = nCap; });
+              if (sideACost(bw.heroes) > bw.rollA.budget) { h.milestone = prevM; return; }
+              SFX.bamboo(); renderBlindWar();
+            }));
+            document.querySelectorAll('[data-bwat]').forEach(b => b.addEventListener('click', () => {
+              const k = b.dataset.bwak; const d = Number(b.dataset.bwat);
+              if (d > 0 && remA < 40) return;
+              h.attributes[k] += d;
+              if (h.weaponId !== 'unarmed' && WEAPON_MAP[h.weaponId].minFisico && h.attributes.fisico < WEAPON_MAP[h.weaponId].minFisico) h.weaponId = 'unarmed';
+              if (h.armorId !== 'sem_armadura' && ARMOR_MAP[h.armorId].minFisico && h.attributes.fisico < ARMOR_MAP[h.armorId].minFisico) h.armorId = 'sem_armadura';
+              SFX.bamboo(); renderBlindWar();
+            }));
+            document.querySelectorAll('[data-bwfid]').forEach(b => b.addEventListener('click', () => {
+              const d = Number(b.dataset.bwfid);
+              if (d > 0 && remA < 40) return;
+              const baseFid = h.guardianId === 'nao_filiado' ? 0 : 1;
+              const curExtra = h.extraCp || 0;
+              const fidPurch = Math.max(0, h.fidelity - baseFid);
+              if (d > 0) {
+                if (h.guardianId !== 'nao_filiado' && h.fidelity < 6) h.fidelity += 1;
+                h.extraCp = curExtra + 1;
+              } else {
+                if (heroFidelityCpUpgrades(h) <= 0) return;
+                if (curExtra > fidPurch) h.extraCp = curExtra - 1;
+                else if (h.fidelity > baseFid) { h.fidelity -= 1; h.extraCp = Math.max(0, curExtra - 1); }
+                else h.extraCp = Math.max(0, curExtra - 1);
+                const nm = maxPreparedForCp(heroMaxCpCalc(h));
+                if ((h.spellIds || []).length > nm) h.spellIds = h.spellIds.slice(0, nm);
+              }
+              SFX.bamboo(); renderBlindWar();
+            }));
+            document.querySelectorAll('[data-bwcons]').forEach(b => b.addEventListener('click', () => {
+              const cid = b.dataset.bwcons;
+              const idxC = (h.consumableIds || []).indexOf(cid);
+              if (idxC >= 0) h.consumableIds.splice(idxC, 1);
+              else {
+                if (rarityCost(CONSUMABLE_MAP[cid].rarity) > remA) return;
+                h.consumableIds.push(cid);
+              }
+              SFX.bamboo(); renderBlindWar();
+            }));
+            document.querySelectorAll('[data-bwsp]').forEach(b => b.addEventListener('click', () => {
+              const sid = b.dataset.bwsp;
+              const idxS = (h.spellIds || []).indexOf(sid);
+              if (idxS >= 0) h.spellIds.splice(idxS, 1);
+              else {
+                if ((h.spellIds || []).length >= maxSpells || spellCost(SPELL_MAP[sid]) > remA) return;
+                h.spellIds.push(sid);
+              }
+              SFX.bamboo(); renderBlindWar();
+            }));
+            document.getElementById('bw-h-weapon').addEventListener('change', e => { h.weaponId = e.target.value; SFX.bamboo(); renderBlindWar(); });
+            document.getElementById('bw-h-armor').addEventListener('change', e => { h.armorId = e.target.value; SFX.bamboo(); renderBlindWar(); });
+          } else {
+            document.getElementById('bw-hero-editor').innerHTML = '<div class="muted">Clique em "+ Recrutar Herói Base (100 pts)" para iniciar seu esquadrão.</div>';
+          }
+          document.querySelectorAll('[data-bwh]').forEach(b => b.addEventListener('click', () => { SFX.bamboo(); bw.selHero = Number(b.dataset.bwh); renderBlindWar(); }));
+          document.querySelectorAll('[data-bwrmh]').forEach(b => b.addEventListener('click', () => { SFX.bamboo(); bw.heroes.splice(Number(b.dataset.bwrmh), 1); bw.selHero = Math.max(0, bw.selHero - 1); renderBlindWar(); }));
+          const okA = bw.heroes.length > 0 && spentA <= bw.rollA.budget;
+          const lockBtnA = document.getElementById('bw-lock-a-btn');
+          lockBtnA.disabled = !okA || (bw.mode === 'online' && (!bw.p2pConnected || bw.localLocked));
+          lockBtnA.textContent = bw.mode === 'local' ? 'Ocultar Time & Passar para o Oponente' : (bw.localLocked ? 'Aguardando Lado B...' : 'Travar Time & Aguardar Oponente');
+          document.getElementById('bw-lock-a-hint').textContent = okA ? (bw.heroes.length + ' Herói(s) prontos · Gasto ' + spentA + '/' + bw.rollA.budget + ' pts') : 'Recrute ao menos 1 Herói dentro do orçamento.';
+        } else {
+          document.getElementById('bw-budget-a-lbl').textContent = '';
+        }
+      }
+
+      if (showB) {
+        document.getElementById('bw-roll-1d100').classList.toggle('hidden', bw.rollB !== null);
+        document.getElementById('bw-side-b-body').classList.toggle('hidden', bw.rollB === null);
+        if (bw.rollB) {
+          const spentB = sideBCost(bw.monsters, bw.rollB.budget);
+          const remB = bw.rollB.budget - spentB;
+          const critBox = document.getElementById('bw-b-critical-note');
+          if (bw.rollB.budget < 3) {
+            critBox.classList.remove('hidden');
+            critBox.textContent = 'Rolagem crítica (' + bw.rollB.budget + ' pts)! Invocação Desesperada liberada: você pode recrutar 1 lacaio de 3 pts (Esqueleto, Zumbi ou Rastejante) pelo seu orçamento total.';
+          } else {
+            critBox.classList.add('hidden');
+          }
+          document.getElementById('bw-budget-b-lbl').textContent = '1d100: ' + bw.rollB.roll + ' pts · Restante: ' + remB + ' / ' + bw.rollB.budget + ' pts';
+          document.getElementById('bw-horde-count').textContent = bw.monsters.length;
+          document.getElementById('bw-horde-cost').textContent = spentB + ' / ' + bw.rollB.budget + ' pts';
+          document.getElementById('bw-horde-list').innerHTML = bw.monsters.length === 0 ? '<span class="muted">Nenhuma criatura selecionada.</span>' : bw.monsters.map((mId, i) => '<button class="btn gold" data-bwrmm="' + i + '">' + MONSTER_MAP[mId].name + ' (' + monsterThreatCost(mId, bw.rollB.budget) + 'p) ×</button>').join('');
+          document.querySelectorAll('[data-bwrmm]').forEach(b => b.addEventListener('click', () => { SFX.bamboo(); bw.monsters.splice(Number(b.dataset.bwrmm), 1); renderBlindWar(); }));
+
+          const filtered = DB.MONSTERS.filter(m => {
+            const c = DB.MONSTER_THREAT_COSTS[m.id] || 5;
+            if (bw.mTier === 'Comum') return c <= 5;
+            if (bw.mTier === 'Perigoso') return c >= 12 && c <= 15;
+            if (bw.mTier === 'Calamidade') return c >= 22;
+            return true;
+          });
+          document.getElementById('bw-monsters-catalog').innerHTML = filtered.map(m => {
+            const c = monsterThreatCost(m.id, bw.rollB.budget);
+            const nextC = sideBCost(bw.monsters.concat([m.id]), bw.rollB.budget);
+            const ok = bw.monsters.length < 6 && nextC <= bw.rollB.budget;
+            return '<div class="log-entry" style="display:flex;flex-direction:column;justify-content:space-between;gap:6px;"><div><div style="display:flex;justify-content:space-between;"><strong>' + m.name + '</strong><span class="mono" style="color:var(--gold);">' + c + ' pts</span></div><div class="muted">' + m.tier + ' · HP ' + m.hp + ' · RD ' + m.rd + '</div></div><button class="btn primary" data-bwaddm="' + m.id + '" ' + (ok ? '' : 'disabled') + '>+ Adicionar (' + c + 'p)</button></div>';
+          }).join('');
+          document.querySelectorAll('[data-bwaddm]').forEach(b => b.addEventListener('click', () => { SFX.bamboo(); bw.monsters.push(b.dataset.bwaddm); renderBlindWar(); }));
+          const okB = bw.monsters.length > 0 && spentB <= bw.rollB.budget;
+          const lockBtnB = document.getElementById('bw-lock-b-btn');
+          lockBtnB.disabled = !okB || (bw.mode === 'online' && (!bw.p2pConnected || bw.localLocked));
+          lockBtnB.textContent = bw.mode === 'local' ? 'Travar Time & Revelar Arena' : (bw.localLocked ? 'Aguardando Lado A...' : 'Travar Time & Revelar Arena');
+          document.getElementById('bw-lock-b-hint').textContent = okB ? (bw.monsters.length + ' Criatura(s) · Ameaça ' + spentB + '/' + bw.rollB.budget + ' pts') : 'Selecione ao menos 1 Criatura dentro da Ameaça.';
+        } else {
+          document.getElementById('bw-budget-b-lbl').textContent = '';
+        }
+      }
+
+      if (showRevealed) {
+        const res = bw.result;
+        document.getElementById('bw-winner-title').textContent = res.won ? 'Vitória dos Caçadores (Lado A)!' : 'Vitória do Mestre dos Monstros (Lado B)!';
+        document.getElementById('bw-reveal-summary').textContent = 'Batalha concluída em ' + res.turns + ' turnos · Orçamento A: ' + sideACost(bw.heroes) + '/' + (bw.rollA ? bw.rollA.budget : '?') + ' pts vs Ameaça B: ' + sideBCost(bw.monsters, bw.rollB ? bw.rollB.budget : 0) + '/' + (bw.rollB ? bw.rollB.budget : '?') + ' pts';
+        document.getElementById('bw-reveal-rosters').innerHTML =
+          res.players.map(p => '<div class="log-entry"><strong>' + p.b.name + ' (Lado A)</strong> · Dano: ' + p.dmg.toFixed(1) + ' · HP: ' + Math.max(0, p.hp).toFixed(1) + '/' + p.b.maxHp + '</div>').join('') +
+          res.monsters.map(m => '<div class="log-entry"><strong>' + m.name + ' (Lado B)</strong> · Dano: ' + m.dmg.toFixed(1) + ' · HP: ' + Math.max(0, m.hp).toFixed(1) + '/' + m.maxHp + '</div>').join('');
+        document.getElementById('bw-reveal-logs').innerHTML = res.logs.map(l => '<div class="log-entry"><strong>Turno ' + l.turn + ' · ' + l.actor + '</strong>: ' + l.text + '</div>').join('');
+      }
+    }
+
+    document.getElementById('bw-mode-local').addEventListener('click', () => { SFX.bamboo(); bwCleanupPeer(); bw.mode = 'local'; bwReset(true); });
+    document.getElementById('bw-mode-online').addEventListener('click', () => { SFX.bamboo(); bwCleanupPeer(); bw.mode = 'online'; bwReset(true); document.getElementById('bw-p2p-status').textContent = 'Selecione Criar Sala Online ou Entrar em uma Sala.'; });
+    document.getElementById('bw-reset-btn').addEventListener('click', () => { SFX.bamboo(); bwReset(false); });
+    document.getElementById('bw-newdraft-btn').addEventListener('click', () => { SFX.bamboo(); bwReset(false); });
+    document.getElementById('bw-rematch-btn').addEventListener('click', () => executeBwBattle());
+    document.getElementById('bw-switch-local-fallback').addEventListener('click', () => { SFX.bamboo(); bwCleanupPeer(); bw.mode = 'local'; bwReset(true); });
+
+    document.getElementById('bw-create-room').addEventListener('click', () => {
+      SFX.bamboo(); bwCleanupPeer();
+      if (typeof window.Peer !== 'function') {
+        document.getElementById('bw-p2p-fallback').classList.remove('hidden');
+        document.getElementById('bw-p2p-status').textContent = 'CDN PeerJS indisponível offline.';
+        return;
+      }
+      const code = 'SHO-' + (((Math.random() * 900) | 0) + 100);
+      const peerId = 'shoriental-pvp-' + code.replace('-', '').toLowerCase();
+      bw.onlineRole = 'host'; bw.roomCode = code;
+      document.getElementById('bw-room-code').textContent = code;
+      document.getElementById('bw-room-display').classList.remove('hidden');
+      document.getElementById('bw-p2p-status').textContent = 'Abrindo sala ' + code + '...';
+      try {
+        const peer = new window.Peer(peerId);
+        bw.peer = peer;
+        peer.on('open', () => { document.getElementById('bw-p2p-status').textContent = 'Sala ' + code + ' aberta! Aguardando oponente...'; });
+        peer.on('connection', (c) => wireBwConn(c, 'host'));
+        peer.on('error', () => { document.getElementById('bw-p2p-fallback').classList.remove('hidden'); document.getElementById('bw-p2p-status').textContent = 'Erro P2P.'; });
+      } catch {
+        document.getElementById('bw-p2p-fallback').classList.remove('hidden');
+      }
+      renderBlindWar();
+    });
+
+    document.getElementById('bw-copy-code').addEventListener('click', () => {
+      SFX.bamboo();
+      if (navigator.clipboard && bw.roomCode) navigator.clipboard.writeText(bw.roomCode).catch(() => {});
+    });
+
+    document.getElementById('bw-join-room').addEventListener('click', () => {
+      SFX.bamboo(); bwCleanupPeer();
+      const raw = document.getElementById('bw-join-code').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      const norm = raw.startsWith('SHO') ? 'SHO-' + raw.slice(3, 6) : 'SHO-' + raw.slice(0, 3);
+      if (!raw) return;
+      if (typeof window.Peer !== 'function') { document.getElementById('bw-p2p-fallback').classList.remove('hidden'); return; }
+      bw.onlineRole = 'guest'; bw.roomCode = norm;
+      document.getElementById('bw-p2p-status').textContent = 'Conectando à sala ' + norm + '...';
+      try {
+        const peer = new window.Peer();
+        bw.peer = peer;
+        peer.on('open', () => {
+          const conn = peer.connect('shoriental-pvp-' + norm.replace('-', '').toLowerCase(), { reliable: true });
+          wireBwConn(conn, 'guest');
+        });
+        peer.on('error', () => { document.getElementById('bw-p2p-fallback').classList.remove('hidden'); document.getElementById('bw-p2p-status').textContent = 'Falha ao conectar.'; });
+      } catch {
+        document.getElementById('bw-p2p-fallback').classList.remove('hidden');
+      }
+      renderBlindWar();
+    });
+
+    document.getElementById('bw-roll-2d6').addEventListener('click', () => {
+      if (bw.rollA) return;
+      SFX.dice();
+      const d1 = ((Math.random() * 6) | 0) + 1, d2 = ((Math.random() * 6) | 0) + 1;
+      bw.rollA = { d1, d2, sum: d1 + d2, budget: (d1 + d2) * 100 };
+      renderBlindWar();
+    });
+    document.getElementById('bw-add-hero').addEventListener('click', () => {
+      if (!bw.rollA || bw.heroes.length >= 5) return;
+      if (bw.rollA.budget - sideACost(bw.heroes) < 100) return;
+      SFX.bamboo();
+      bw.heroes.push(newHeroObj(bw.heroes.length));
+      bw.selHero = bw.heroes.length - 1;
+      renderBlindWar();
+    });
+    document.getElementById('bw-lock-a-btn').addEventListener('click', () => {
+      SFX.bamboo();
+      if (bw.mode === 'local') { bw.phase = 'curtain_to_b'; renderBlindWar(); return; }
+      bw.localLocked = true;
+      if (bw.conn && bw.conn.open) {
+        bw.conn.send({ type: 'ready_status', side: 'A', ready: true });
+        if (bw.oppLocked) bw.conn.send({ type: 'reveal_roster', side: 'A', heroes: bw.heroes, rollA: bw.rollA });
+      }
+      renderBlindWar();
+    });
+    document.getElementById('bw-reveal-b-btn').addEventListener('click', () => { SFX.bamboo(); bw.phase = 'draft_b'; renderBlindWar(); });
+    document.getElementById('bw-roll-1d100').addEventListener('click', () => {
+      if (bw.rollB) return;
+      SFX.dice();
+      const r = ((Math.random() * 100) | 0) + 1;
+      bw.rollB = { roll: r, budget: r };
+      renderBlindWar();
+    });
+    document.querySelectorAll('#bw-m-filters button').forEach(b => b.addEventListener('click', () => {
+      SFX.bamboo();
+      document.querySelectorAll('#bw-m-filters button').forEach(x => x.classList.remove('primary'));
+      b.classList.add('primary');
+      bw.mTier = b.dataset.mt;
+      renderBlindWar();
+    }));
+    document.getElementById('bw-lock-b-btn').addEventListener('click', () => {
+      if (bw.mode === 'local') { executeBwBattle(); return; }
+      SFX.bamboo();
+      bw.localLocked = true;
+      if (bw.conn && bw.conn.open) {
+        bw.conn.send({ type: 'ready_status', side: 'B', ready: true });
+        if (bw.oppLocked) bw.conn.send({ type: 'reveal_roster', side: 'B', monsters: bw.monsters, rollB: bw.rollB });
+      }
+      renderBlindWar();
+    });
+
+    runAsyncMass(5000, false);
+    renderArenaBuilders();
+    runArenaUI(false);
+    renderEnc();
+    renderBlindWar();
+  </script>
+</body>
+</html>
